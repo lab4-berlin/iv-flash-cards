@@ -6,6 +6,8 @@
 <title>Mockups — Multiple-Choice Mode (issue #31)</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
+  /* tokens per design/design-system.md */
+  :root { --ink: #FFFFFF; --paper: #000000; --muted: #999999; --hairline: #333333; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #F4F4F4; color: #000; padding: 40px; }
   h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
   .gallery-sub { font-size: 13px; color: #666; margin-bottom: 40px; }
@@ -14,55 +16,55 @@
   .state > p { font-size: 13px; color: #666; margin-bottom: 16px; max-width: 720px; }
   .frames { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
   .frame-label { font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
-  .phone, .desktop { border: 1px solid #000; background: #FFF; overflow: hidden; }
+  .phone, .desktop { border: 1px solid #000; background: var(--paper); overflow: hidden; }
   .phone { width: 375px; height: 700px; }
   .desktop { width: 820px; height: 620px; }
-  .screen { width: 100%; height: 100%; display: flex; flex-direction: column; }
+  .screen { background: var(--paper); color: var(--ink); width: 100%; height: 100%; display: flex; flex-direction: column; }
 
   /* progress */
   .progress { padding: 16px 16px 0; }
   .desktop .progress { max-width: 560px; width: 100%; margin: 0 auto; padding: 24px 0 0; }
-  .progress .count { font-size: 12px; font-weight: 500; letter-spacing: .08em; color: #666; margin-bottom: 8px; }
-  .bar { height: 2px; background: #DDD; }
-  .bar .fill { height: 2px; background: #000; }
+  .progress .count { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--muted); margin-bottom: 8px; }
+  .bar { height: 2px; background: var(--hairline); }
+  .bar .fill { height: 2px; background: var(--ink); }
 
   .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 16px; gap: 16px; }
   .desktop .stage > * { max-width: 560px; width: 100%; }
-  .card { background: #FFF; border: 1px solid #000; width: 100%; padding: 24px; }
+  .card { background: var(--paper); border: 1px solid var(--ink); width: 100%; padding: 24px; }
   .desktop .card { padding: 32px; }
-  .word { font-size: 36px; font-weight: 600; line-height: 1.2; display: flex; align-items: center; justify-content: center; gap: 12px; }
-  .desktop .word { font-size: 48px; }
-  .divider { border: none; border-top: 1px solid #DDD; margin: 20px 0 16px; }
-  .phrase { font-size: 17px; font-style: italic; line-height: 1.5; display: flex; gap: 10px; align-items: flex-start; justify-content: center; }
+  .word { font-size: 40px; font-weight: 600; line-height: 1.2; display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .desktop .word { font-size: 56px; }
+  .divider { border: none; border-top: 1px solid var(--hairline); margin: 20px 0 16px; }
+  .phrase { font-size: 19px; font-style: italic; line-height: 1.5; display: flex; gap: 10px; align-items: flex-start; justify-content: center; }
   .speaker { width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-  .speaker svg { width: 24px; height: 24px; fill: #000; }
+  .speaker svg { width: 24px; height: 24px; fill: var(--ink); }
   .speaker.sm { width: 32px; height: 32px; }
   .speaker.sm svg { width: 18px; height: 18px; }
 
   .options { display: flex; flex-direction: column; gap: 12px; width: 100%; }
-  .opt { min-height: 48px; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #000; background: #FFF; color: #000; cursor: pointer; position: relative; }
-  .opt .key { position: absolute; left: 16px; font-size: 12px; font-weight: 500; color: #666; }
-  .opt.correct { background: #000; color: #FFF; border-color: #000; }
-  .opt.correct .key { color: #FFF; }
+  .opt { min-height: 48px; font-size: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; position: relative; }
+  .opt .key { position: absolute; left: 16px; font-size: 14px; font-weight: 500; color: var(--muted); }
+  .opt.correct { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .opt.correct .key { color: var(--paper); }
   .opt.wrong .label { text-decoration: line-through; }
-  .opt.faded { border-color: #DDD; color: #666; font-weight: 400; }
-  .opt.faded .key { color: #DDD; }
+  .opt.faded { border-color: var(--hairline); color: var(--muted); font-weight: 400; }
+  .opt.faded .key { color: var(--hairline); }
 
-  .btn { min-height: 48px; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; width: 100%; }
-  .btn.solid { background: #000; color: #FFF; border: 1px solid #000; }
+  .btn { min-height: 48px; font-size: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; width: 100%; }
+  .btn.solid { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
 
   /* home menu */
   .message { text-align: center; max-width: 360px; display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; }
-  .message h3 { font-size: 24px; font-weight: 600; }
-  .message p { font-size: 16px; line-height: 1.5; color: #666; }
+  .message h3 { font-size: 28px; font-weight: 600; }
+  .message p { font-size: 18px; line-height: 1.5; color: var(--muted); }
   .menu { display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 20px; }
   .desktop .menu { width: 280px; }
-  .mbtn { min-height: 48px; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-  .mbtn.solid { background: #000; color: #FFF; border: 1px solid #000; }
-  .mbtn.outline { background: #FFF; color: #000; border: 1px solid #000; }
-  .mbtn.disabled { background: #FFF; color: #666; border: 1px solid #DDD; font-weight: 400; cursor: default; }
-  .btn-cap { font-size: 12px; color: #666; letter-spacing: .02em; margin-top: -4px; }
-  .keys { font-size: 12px; color: #666; letter-spacing: .08em; margin-top: 8px; }
+  .mbtn { min-height: 48px; font-size: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .mbtn.solid { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
+  .mbtn.outline { background: var(--paper); color: var(--ink); border: 1px solid var(--ink); }
+  .mbtn.disabled { background: var(--paper); color: var(--muted); border: 1px solid var(--hairline); font-weight: 400; cursor: default; }
+  .btn-cap { font-size: 14px; color: var(--muted); letter-spacing: .02em; margin-top: -4px; }
+  .keys { font-size: 14px; color: var(--muted); letter-spacing: .08em; margin-top: 8px; }
 </style>
 <style>
   /* ---------- #100: progress row with ✕ and the mute switch ----------

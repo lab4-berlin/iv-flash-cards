@@ -63,7 +63,7 @@ inside the card border belongs to the card being shown.
 | End of session | queue empty after last grade | "Session complete", stats line ("23 reviewed · 19 knew · 4 didn't"), primary button "Done" (returns to start screen / closes session) |
 | Nothing due | app opened, 0 due words (#3) | "Nothing due today", muted line with next due info ("12 words due tomorrow"), optional outline button "Review ahead" |
 | Empty sheet | sheet has no word rows (#1) | "No words yet", muted line "Add words to your Google Sheet and they appear here", outline button "Open sheet" (links to the sheet) |
-| Sync error | a stat write fails (#4) | Black top banner: "COULDN'T SAVE PROGRESS — RETRYING". Review continues; banner disappears on successful retry. If still failing at session end, the end screen shows a muted warning line instead of silently losing data. |
+| Sync error | a stat write fails (#4) | Solid `ink` top banner: "COULDN'T SAVE PROGRESS — RETRYING". Review continues; banner disappears on successful retry. If still failing at session end, the end screen shows a muted warning line instead of silently losing data. |
 | No Spanish voice | Web Speech API has no `es-*` voice (#5) | Speaker glyphs render in hairline gray, inert. First tap shows a one-line muted caption under the card: "No Spanish voice available on this device". Never crashes, never blocks review. |
 
 ## Audio details (issue #5)

@@ -165,26 +165,24 @@ directly — the user never sees this state again on this device.
 
 ### Listen, no key
 
-Inverted palette (the Listen screen's only mode). Shown when no key is
-stored **and** nothing is playable; it takes the place of the existing
-empty state, whose "Import words" CTA would dead-end into the import
+Shown inside the Listen screen when no key is stored **and** nothing is
+playable; it takes the place of the existing empty state, whose "Import words" CTA would dead-end into the import
 blocked state anyway — route to the actual fix instead:
 
 ```
-│   Nothing to listen to yet   │  ← h3, ink-inv
-│   Audio is created when you  │  ← body, muted-inv
+│   Nothing to listen to yet   │  ← h3
+│   Audio is created when you  │  ← body, muted
 │   import words — and that    │
 │   needs a free Google AI     │
 │   key. About 2 minutes to    │
 │   set up.                    │
-│   [ Set up the free key ]    │  ← inverted outline button
+│   [ Set up the free key ]    │  ← outline button
 ```
 
-The guide itself always opens in the normal (non-inverted) palette —
-inversion never applies to a single component or a borrowed screen
-(design-system rule). If complete audio clips already exist on the sheet
-(key removed later), Listen plays them normally — playback of stored audio
-needs no key; only *creating* audio does.
+The guide opens on top of Listen in the same palette as everything else
+(design-system → One palette, every screen). If complete audio clips
+already exist on the sheet (key removed later), Listen plays them normally
+— playback of stored audio needs no key; only *creating* audio does.
 
 With no key, Review and Choices are untouched — no caption, no hint, no
 difference (acceptance criterion: they "work untouched").
