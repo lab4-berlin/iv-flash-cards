@@ -86,14 +86,42 @@ non-interactive — with a persistent `muted` caption directly below the
 button explaining why (e.g. "Choices needs at least 4 words" on Home).
 
 ### Icon button (speaker)
-32×32px icon inside a 48×48px hit area, `1px solid ink` circle optional —
-default is borderless glyph. Disabled: glyph in `hairline`, non-interactive,
+32×32px icon inside a 48×48px hit area, always a bare glyph — no border,
+box or circle (an outline around a speaker glyph is reserved for the mute
+switch below). Disabled: glyph in `hairline`, non-interactive,
 with a one-line `muted` caption if the user taps it ("No Spanish voice on
 this device").
 
+### Mute switch (review session)
+The one toggle in the app: turns auto-play of pronunciation off and on
+(#100). A speaker glyph in a box, so it cannot be taken for a per-card
+speaker, which is never boxed.
+
+- **Size:** 36×36px box, sharp corners, 20×20px glyph centered in it;
+  48×48px hit area. The box is right-aligned in the hit area so its right
+  edge lines up with the card's right edge.
+- **Place:** right end of the progress row of a review session (Cards and
+  Choices), mirroring `✕` on the left. Outside the card, always.
+
+| State | Box | Glyph |
+|-------|-----|-------|
+| Sound on (default) | `paper` fill, `1px solid ink` border | speaker with waves, `ink` |
+| Muted | solid `ink` fill | speaker with a slash, `paper` |
+| Keyboard focus (either) | border 2px instead of 1px | unchanged |
+
+The state changes instantly, with no animation. There is no disabled
+state. Muted is the solid state on purpose: it is remembered across
+sessions, and the solid box is what explains the silence next time. On
+web, a `muted` caption "M" sits 8px left of the box (the shortcut).
+
+Glyphs are single-path, 24-unit viewBox, fill only — "sound on" is the
+same drawing as the speaker icon button; "muted" is the same cone with a
+diagonal slash through it (both in `design/mockups/review.html`).
+
 ### Progress
 A `caption` counter ("7 / 23") plus a 2px-high bar: `hairline` track,
-`ink` fill. Lives at the top of the screen, outside the card.
+`ink` fill. Lives at the top of the screen, outside the card. In a review
+session it sits between `✕` (left) and the mute switch (right).
 
 ### Text area (import)
 `1px solid ink` border, sharp corners, 16px body text, 16px padding, min
@@ -142,6 +170,8 @@ blocks interaction with the card.
 - `Space` — reveal answer
 - `1` or `←` — Didn't know
 - `2` or `→` — Knew it
+- `M` — mute / unmute auto-play, in any state of a review session (Cards
+  and Choices)
 - Shortcut keys are printed in `muted` caption under the corresponding
   buttons on web only.
 

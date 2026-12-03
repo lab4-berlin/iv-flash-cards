@@ -64,6 +64,29 @@
   .btn-cap { font-size: 12px; color: #666; letter-spacing: .02em; margin-top: -4px; }
   .keys { font-size: 12px; color: #666; letter-spacing: .08em; margin-top: 8px; }
 </style>
+<style>
+  /* ---------- #100: progress row with ✕ and the mute switch ----------
+     Same component as in review.html. Colors are the design-system
+     tokens with literal fallbacks, so this block follows the palette
+     wherever --ink / --paper / --muted are defined. */
+  .progress.row { display: flex; align-items: center; gap: 4px; padding: 8px 16px 0; }
+  .desktop .progress.row { padding: 24px 0 0; }
+  .progress-body { flex: 1; }
+  .close { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 20px; color: var(--ink, #000); cursor: pointer; }
+
+  /* Mute switch: 36px box right-aligned in a 48px hit area, 20px glyph.
+     Sound on = outline box, ink glyph. Muted (.off) = solid box, paper
+     glyph with a slash. */
+  .mute { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: flex-end; cursor: pointer; }
+  .mute .box { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--ink, #000); background: var(--paper, #FFF); }
+  .mute .box svg { width: 20px; height: 20px; fill: var(--ink, #000); }
+  .mute.off .box { background: var(--ink, #000); }
+  .mute.off .box svg { fill: var(--paper, #FFF); }
+  /* Shortcut caption, web only: 8px left of the box (it overlaps the
+     empty part of the hit area). */
+  .mute-key { font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--muted, #666); margin: 0 -8px 0 8px; }
+  .phone .mute-key { display: none; }
+</style>
 </head>
 <body>
 
@@ -116,14 +139,19 @@
 <!-- ============ QUESTION ============ -->
 <div class="state">
   <h2>2 · Question</h2>
-  <p>Content-height card with the word + speaker; 4 outline options below, randomized. Web shows 1–4 shortcut digits at the options' left edge. The card is not tappable in this mode.</p>
+  <p>Content-height card with the word + speaker; 4 outline options below, randomized. Web shows 1–4 shortcut digits at the options' left edge. The card is not tappable in this mode. With sound on (the default) the word is spoken as the question appears (#100). The progress row is the same as in Cards: ✕ on the left, the boxed mute switch on the right, shortcut M on web.</p>
   <div class="frames">
     <div>
       <div class="frame-label">Mobile · 375</div>
       <div class="phone"><div class="screen">
-        <div class="progress">
-          <div class="count">7 / 23</div>
-          <div class="bar"><div class="fill" style="width:30%"></div></div>
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body">
+            <div class="count">7 / 23</div>
+            <div class="bar"><div class="fill" style="width:30%"></div></div>
+          </div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span></span>
         </div>
         <div class="stage">
           <div class="card">
@@ -143,9 +171,14 @@
     <div>
       <div class="frame-label">Web · 820</div>
       <div class="desktop"><div class="screen">
-        <div class="progress">
-          <div class="count">7 / 23</div>
-          <div class="bar"><div class="fill" style="width:30%"></div></div>
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body">
+            <div class="count">7 / 23</div>
+            <div class="bar"><div class="fill" style="width:30%"></div></div>
+          </div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span></span>
         </div>
         <div class="stage">
           <div class="card">
@@ -168,14 +201,19 @@
 <!-- ============ CORRECT ============ -->
 <div class="state">
   <h2>3 · Answered — correct</h2>
-  <p>Picked option turns solid with ✓; the others fade to hairline/muted. The card expands with the phrase (like the classic back). Next advances; tapping the card does too.</p>
+  <p>Picked option turns solid with ✓; the others fade to hairline/muted. The card expands with the phrase (like the classic back). Next advances; tapping the card does too. With sound on, the phrase is spoken once as it appears and cuts off a word that is still playing (#100).</p>
   <div class="frames">
     <div>
       <div class="frame-label">Mobile · 375</div>
       <div class="phone"><div class="screen">
-        <div class="progress">
-          <div class="count">7 / 23</div>
-          <div class="bar"><div class="fill" style="width:30%"></div></div>
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body">
+            <div class="count">7 / 23</div>
+            <div class="bar"><div class="fill" style="width:30%"></div></div>
+          </div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span></span>
         </div>
         <div class="stage">
           <div class="card">
@@ -201,9 +239,14 @@
     <div>
       <div class="frame-label">Web · 820</div>
       <div class="desktop"><div class="screen">
-        <div class="progress">
-          <div class="count">7 / 23</div>
-          <div class="bar"><div class="fill" style="width:30%"></div></div>
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body">
+            <div class="count">7 / 23</div>
+            <div class="bar"><div class="fill" style="width:30%"></div></div>
+          </div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span></span>
         </div>
         <div class="stage">
           <div class="card">
@@ -237,9 +280,14 @@
     <div>
       <div class="frame-label">Mobile · 375</div>
       <div class="phone"><div class="screen">
-        <div class="progress">
-          <div class="count">7 / 23</div>
-          <div class="bar"><div class="fill" style="width:30%"></div></div>
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body">
+            <div class="count">7 / 23</div>
+            <div class="bar"><div class="fill" style="width:30%"></div></div>
+          </div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span></span>
         </div>
         <div class="stage">
           <div class="card">
@@ -285,6 +333,142 @@
               <div class="mbtn outline">Import words</div>
             </div>
           </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MUTED — QUESTION ============ -->
+<div class="state">
+  <h2>6 · Muted — question (#100)</h2>
+  <p>One tap on the switch (web: M). The box turns solid and the speaker gets a slash; audio that was playing stops; nothing else on the screen moves. The word's own speaker is untouched and still plays on tap.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375</div>
+      <div class="phone"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body">
+            <div class="count">7 / 23</div>
+            <div class="bar"><div class="fill" style="width:30%"></div></div>
+          </div>
+          <span class="mute-key">M</span>
+          <span class="mute off"><span class="box"><svg viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card">
+            <div class="word">la ventana
+              <span class="speaker"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span>
+            </div>
+          </div>
+          <div class="options">
+            <div class="opt"><span class="label">table</span></div>
+            <div class="opt"><span class="label">window</span></div>
+            <div class="opt"><span class="label">pen</span></div>
+            <div class="opt"><span class="label">to run</span></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="frame-label">Web · 820</div>
+      <div class="desktop"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body">
+            <div class="count">7 / 23</div>
+            <div class="bar"><div class="fill" style="width:30%"></div></div>
+          </div>
+          <span class="mute-key">M</span>
+          <span class="mute off"><span class="box"><svg viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card">
+            <div class="word">la ventana
+              <span class="speaker"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span>
+            </div>
+          </div>
+          <div class="options">
+            <div class="opt"><span class="key">1</span><span class="label">table</span></div>
+            <div class="opt"><span class="key">2</span><span class="label">window</span></div>
+            <div class="opt"><span class="key">3</span><span class="label">pen</span></div>
+            <div class="opt"><span class="key">4</span><span class="label">to run</span></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MUTED — ANSWERED ============ -->
+<div class="state">
+  <h2>7 · Muted — answered (#100)</h2>
+  <p>The phrase appears but is not spoken. Feedback and layout are identical to the unmuted answered state; only the switch differs. Both speakers stay full ink because they still play on tap. This is also how a session looks when mute was remembered from last time — the solid box is the reminder.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375</div>
+      <div class="phone"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body">
+            <div class="count">7 / 23</div>
+            <div class="bar"><div class="fill" style="width:30%"></div></div>
+          </div>
+          <span class="mute-key">M</span>
+          <span class="mute off"><span class="box"><svg viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card">
+            <div class="word">la ventana
+              <span class="speaker"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span>
+            </div>
+            <hr class="divider">
+            <div class="phrase">
+              <span class="speaker sm"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span>
+              Abre la ventana, por favor.
+            </div>
+          </div>
+          <div class="options">
+            <div class="opt faded"><span class="label">table</span></div>
+            <div class="opt correct"><span class="label">✓ window</span></div>
+            <div class="opt faded"><span class="label">pen</span></div>
+            <div class="opt faded"><span class="label">to run</span></div>
+          </div>
+          <div class="btn solid">Next</div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="frame-label">Web · 820</div>
+      <div class="desktop"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body">
+            <div class="count">7 / 23</div>
+            <div class="bar"><div class="fill" style="width:30%"></div></div>
+          </div>
+          <span class="mute-key">M</span>
+          <span class="mute off"><span class="box"><svg viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card">
+            <div class="word">la ventana
+              <span class="speaker"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span>
+            </div>
+            <hr class="divider">
+            <div class="phrase">
+              <span class="speaker sm"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span>
+              Abre la ventana, por favor.
+            </div>
+          </div>
+          <div class="options">
+            <div class="opt faded"><span class="label">table</span></div>
+            <div class="opt correct"><span class="label">✓ window</span></div>
+            <div class="opt faded"><span class="label">pen</span></div>
+            <div class="opt faded"><span class="label">to run</span></div>
+          </div>
+          <div class="btn solid">Next</div>
         </div>
       </div></div>
     </div>

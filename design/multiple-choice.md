@@ -36,8 +36,9 @@ menu, each starting a session immediately:
 
 ## Question screen
 
-Same chrome as classic review: progress counter + 2px bar on top, card
-below. Differences:
+Same chrome as classic review: the progress row on top — `✕`, counter +
+2px bar, and the mute switch (#100) at its right end — and the card below.
+Differences:
 
 - The card contains only the Spanish word + speaker (same type size as the
   classic front) — but the card is **content-height**, not 55vh, to leave
@@ -78,13 +79,36 @@ out: phrase length and audio playback make any fixed delay wrong; if the
 mode still feels slow in practice, auto-advance on *correct* picks is the
 first tunable to revisit.
 
+## Auto-play and the mute switch (issue #100)
+
+Same switch, same place, same rules as classic review — the full spec is
+"Auto-play and the mute switch" in `flashcard-review.md`. What is specific
+to this mode:
+
+| Moment | Sound on (default) | Muted |
+|--------|--------------------|-------|
+| Question appears | The word, once | Nothing |
+| An option is picked and the phrase appears | The phrase, once. A word still playing is cut off. No phrase → nothing. | Nothing |
+| Next (button, card tap, `Space` / `Enter`) | Audio that is playing stops; the next word plays | Nothing |
+| A speaker is tapped | That speaker's audio, before or after answering | The same — speakers always work |
+
+- The mute switch sits at the right end of the progress row in both the
+  question and the answered state — the same spot as in classic review, so
+  it is found in one place whichever mode is running.
+- Picking an option never waits for audio, and audio never delays the
+  feedback: the option states change at once and the phrase starts
+  alongside them.
+- Keyboard (web): `M` toggles mute before and after answering. It does not
+  collide with `1`–`4`, `Space` or `Enter`.
+
 ## States summary
 
 | State | Notes |
 |-------|-------|
-| Question | Word + 4 outline options. |
-| Answered — correct | Picked option solid `✓`; others faded; phrase shown; Next. |
-| Answered — wrong | Picked `✕` struck through; correct solid `✓`; other two faded; phrase shown; Next. |
+| Question | Word + 4 outline options. Word auto-plays (sound on). |
+| Answered — correct | Picked option solid `✓`; others faded; phrase shown and auto-played (sound on); Next. |
+| Answered — wrong | Picked `✕` struck through; correct solid `✓`; other two faded; phrase shown and auto-played (sound on); Next. |
+| Muted | Any of the above with the mute switch solid + slashed; nothing auto-plays, speakers still play on tap. |
 | Mode unavailable | Disabled "Choices" button + persistent caption on home. |
 | End of session / nothing due / empty / sync banner | Identical to classic review — no new designs needed. |
 
