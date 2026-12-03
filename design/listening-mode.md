@@ -3,9 +3,10 @@
 Hands-free continuous playback for walks and drives. Entry point: **Home →
 "Listen"** (see `home-screen.md`). Mockups: `design/mockups/listen.html`.
 
-The screen uses the **inverted palette** (white on black — see
-`design-system.md` → Inverted mode): dark-friendly for cars and evenings,
-still strictly monochrome. It is the only inverted screen in the app.
+The screen is white on black — dark-friendly for cars and evenings, still
+strictly monochrome. This is where the palette started; it is now the
+palette of the whole app (see `design-system.md` → One palette, every
+screen), so this screen no longer has tokens or rules of its own.
 
 ## Anatomy (both platforms, one layout)
 
@@ -32,7 +33,7 @@ still strictly monochrome. It is the only inverted screen in the app.
   The slot reserves the taller variant's height, so the swap causes no
   layout shift. This is the glanceable anchor: the language being learned is
   always the big thing on screen.
-- **Translation line — always English** (muted, 20px): the word translation
+- **Translation line — always English** (muted, 22px): the word translation
   during the word half, the phrase translation during the phrase half.
   **Hidden during the recall pauses** (the pause is for recalling — the
   answer appears together with the spoken confirmation) and during the
@@ -78,8 +79,8 @@ Per-step view mapping (the 8-segment sequence from ADR-0006/#81):
 |-------|---------|-----------|
 | Playing | default | Pause glyph (two bars) on the big control. |
 | Paused | tap/Space | Play glyph (triangle); the big slot and translation line stay frozen; muted "paused" caption above the controls. |
-| Loading | clips buffering at start or on slow network | Muted "loading…" caption in place of the translation line; controls visible but play disabled (hairline-inv) until the first clip is ready. |
-| Empty | no word has a complete clip set | Inverted message state: "Nothing to listen to yet", muted "Import words to generate audio" (links the dependency on #27), outline button "Import words", `✕` returns Home. |
+| Loading | clips buffering at start or on slow network | Muted "loading…" caption in place of the translation line; controls visible but play disabled (hairline) until the first clip is ready. |
+| Empty | no word has a complete clip set | Message state: "Nothing to listen to yet", muted "Import words to generate audio" (links the dependency on #27), outline button "Import words", `✕` returns Home. |
 
 ## Explicitly not assumed
 

@@ -6,6 +6,8 @@
 <title>Mockups — Guided Gemini Key Setup (issue #64)</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
+  /* tokens per design/design-system.md */
+  :root { --ink: #FFFFFF; --paper: #000000; --muted: #999999; --hairline: #333333; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #F4F4F4; color: #000; padding: 40px; }
   h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
   .gallery-sub { font-size: 13px; color: #666; margin-bottom: 40px; }
@@ -14,56 +16,50 @@
   .state > p { font-size: 13px; color: #666; margin-bottom: 16px; max-width: 720px; }
   .frames { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
   .frame-label { font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
-  .phone, .desktop { border: 1px solid #000; background: #FFF; overflow: hidden; }
+  .phone, .desktop { border: 1px solid #000; background: var(--paper); overflow: hidden; }
   .phone { width: 375px; height: 640px; }
   .desktop { width: 820px; height: 560px; }
-  .screen { width: 100%; height: 100%; display: flex; flex-direction: column; }
+  .screen { background: var(--paper); color: var(--ink); width: 100%; height: 100%; display: flex; flex-direction: column; }
 
   /* header */
   .screen-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 16px; }
-  .screen-title { font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: #666; }
-  .close { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; }
+  .screen-title { font-size: 14px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .close { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; font-size: 22px; cursor: pointer; }
 
   .content { flex: 1; display: flex; flex-direction: column; padding: 0 16px 16px; gap: 12px; overflow: hidden; }
   .desktop .content { max-width: 560px; width: 100%; margin: 0 auto; }
 
-  .intro { font-size: 15px; line-height: 1.45; color: #666; }
+  .intro { font-size: 16px; line-height: 1.45; color: var(--muted); }
 
   /* numbered steps */
   .steps { display: flex; flex-direction: column; gap: 10px; }
   .step { display: flex; gap: 12px; }
-  .step .n { font-size: 16px; font-weight: 600; width: 16px; flex: none; }
-  .step .t { font-size: 15px; line-height: 1.4; }
-  .step .t .cap { display: block; font-size: 12px; color: #666; letter-spacing: .02em; margin-top: 2px; }
+  .step .n { font-size: 18px; font-weight: 600; width: 16px; flex: none; }
+  .step .t { font-size: 16px; line-height: 1.4; }
+  .step .t .cap { display: block; font-size: 14px; color: var(--muted); letter-spacing: .02em; margin-top: 2px; }
   .step .t .mini { margin-top: 8px; }
 
-  .btn { min-height: 48px; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0 20px; }
-  .btn.solid { background: #000; color: #FFF; border: 1px solid #000; }
-  .btn.outline { background: #FFF; color: #000; border: 1px solid #000; }
+  .btn { min-height: 48px; font-size: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0 20px; }
+  .btn.solid { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
+  .btn.outline { background: var(--paper); color: var(--ink); border: 1px solid var(--ink); }
   .btn.full { width: 100%; }
-  .btn.disabled { border: 1px solid #DDD; color: #666; background: #FFF; font-weight: 400; cursor: default; }
-  .btn-cap { font-size: 12px; color: #666; letter-spacing: .02em; line-height: 1.5; text-align: center; }
-  .link-cap { font-size: 12px; color: #666; letter-spacing: .08em; text-align: center; text-decoration: underline; padding: 8px 0; cursor: pointer; }
+  .btn.disabled { border: 1px solid var(--hairline); color: var(--muted); background: var(--paper); font-weight: 400; cursor: default; }
+  .btn-cap { font-size: 14px; color: var(--muted); letter-spacing: .02em; line-height: 1.5; text-align: center; }
+  .link-cap { font-size: 14px; color: var(--muted); letter-spacing: .08em; text-align: center; text-decoration: underline; padding: 8px 0; cursor: pointer; }
 
-  .key-input { border: 1px solid #000; padding: 14px 16px; font: 400 16px/1.4 inherit; font-family: inherit; color: #666; }
-  .key-input.filled { color: #000; letter-spacing: .04em; }
+  .key-input { border: 1px solid var(--ink); padding: 14px 16px; font-size: 18px; line-height: 1.4; font-family: inherit; color: var(--muted); }
+  .key-input.filled { color: var(--ink); letter-spacing: .04em; }
 
   /* validation verdicts */
   .verdict { display: flex; flex-direction: column; gap: 4px; }
-  .verdict .lead { font-size: 16px; font-weight: 600; }
-  .verdict .why { font-size: 14px; line-height: 1.45; color: #666; }
+  .verdict .lead { font-size: 18px; font-weight: 600; }
+  .verdict .why { font-size: 16px; line-height: 1.45; color: var(--muted); }
 
   /* manage state */
-  .masked { font-size: 20px; font-weight: 600; letter-spacing: .08em; padding: 8px 0; }
+  .masked { font-size: 22px; font-weight: 600; letter-spacing: .08em; padding: 8px 0; }
   .message { text-align: center; max-width: 320px; display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; margin: auto; }
-  .message h3 { font-size: 24px; font-weight: 600; }
-  .message p { font-size: 16px; line-height: 1.5; color: #666; }
-
-  /* inverted (listen) */
-  .inv { background: #000; color: #FFF; }
-  .inv .message p { color: #999; }
-  .inv .btn.inv-outline { background: #000; color: #FFF; border: 1px solid #FFF; }
-  .inv .close { color: #FFF; }
+  .message h3 { font-size: 28px; font-weight: 600; }
+  .message p { font-size: 18px; line-height: 1.5; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -84,7 +80,7 @@
           <div class="intro">Importing words and natural audio run on Google's AI. Google gives every account a free key for it. You create it once on Google's site and paste it here &mdash; about 2&nbsp;minutes.</div>
           <div class="steps">
             <div class="step"><span class="n">1</span><div class="t">Open Google AI Studio and sign in with your Google account.
-              <div class="mini"><span class="btn outline" style="min-height:40px; display:inline-flex; font-size:14px;">Open aistudio.google.com</span></div>
+              <div class="mini"><span class="btn outline" style="min-height:40px; display:inline-flex; font-size:16px;">Open aistudio.google.com</span></div>
             </div></div>
             <div class="step"><span class="n">2</span><div class="t">Click &ldquo;Get API key&rdquo;, then &ldquo;Create API key&rdquo;.
               <span class="cap">Buttons may be worded slightly differently &mdash; look for &ldquo;API key&rdquo;.</span>
@@ -106,7 +102,7 @@
           <div class="intro">Importing words and natural audio run on Google's AI. Google gives every account a free key for it. You create it once on Google's site and paste it here &mdash; about 2&nbsp;minutes.</div>
           <div class="steps">
             <div class="step"><span class="n">1</span><div class="t">Open Google AI Studio and sign in with your Google account.
-              <div class="mini"><span class="btn outline" style="min-height:40px; display:inline-flex; font-size:14px;">Open aistudio.google.com</span></div>
+              <div class="mini"><span class="btn outline" style="min-height:40px; display:inline-flex; font-size:16px;">Open aistudio.google.com</span></div>
             </div></div>
             <div class="step"><span class="n">2</span><div class="t">Click &ldquo;Get API key&rdquo;, then &ldquo;Create API key&rdquo;.
               <span class="cap">Buttons may be worded slightly differently &mdash; look for &ldquo;API key&rdquo;.</span>
@@ -247,18 +243,18 @@
 
 <!-- ============ LISTEN BLOCKED ============ -->
 <div class="state">
-  <h2>5 · Listen blocked — inverted invitation</h2>
-  <p>No key and nothing playable: takes the place of the empty state, whose "Import words" CTA would dead-end into the import blocked state — route to the actual fix instead. The guide itself always opens in the normal palette. If complete clips exist (key removed later), Listen plays them — playback needs no key.</p>
+  <h2>5 · Listen blocked — invitation</h2>
+  <p>No key and nothing playable: takes the place of the empty state, whose "Import words" CTA would dead-end into the import blocked state — route to the actual fix instead. The guide opens on top in the same palette. If complete clips exist (key removed later), Listen plays them — playback needs no key.</p>
   <div class="frames">
     <div>
-      <div class="frame-label">Mobile · 375 · inverted</div>
-      <div id="m-listen" class="phone inv"><div class="screen">
+      <div class="frame-label">Mobile · 375</div>
+      <div id="m-listen" class="phone"><div class="screen">
         <div class="screen-head"><span class="close">&#10005;</span><span></span></div>
         <div class="content" style="justify-content:center; align-items:center;">
           <div class="message">
             <h3>Nothing to listen to yet</h3>
             <p>Audio is created when you import words &mdash; and that needs a free Google AI key. About 2&nbsp;minutes to set up.</p>
-            <div class="btn inv-outline full" style="width:100%">Set up the free key</div>
+            <div class="btn outline full" style="width:100%">Set up the free key</div>
           </div>
         </div>
       </div></div>

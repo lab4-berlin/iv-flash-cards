@@ -5,7 +5,7 @@ interface; everything else stays out of the way.
 
 ## Principles
 
-1. **Black on white, nothing else.** No accent colors, no shadows, no
+1. **White on black, nothing else.** No accent colors, no shadows, no
    gradients, no rounded corners. Hierarchy is created with size, weight,
    and spacing only.
 2. **One primary action per screen.** The biggest tap target is always the
@@ -19,28 +19,36 @@ interface; everything else stays out of the way.
 
 | Token       | Value     | Use                                            |
 |-------------|-----------|------------------------------------------------|
-| `ink`       | `#000000` | Text, borders, filled buttons, progress fill   |
-| `paper`     | `#FFFFFF` | Background, text on filled buttons             |
-| `muted`     | `#666666` | Secondary text: hints, captions, stats         |
-| `hairline`  | `#DDDDDD` | Subtle dividers, progress track, disabled      |
+| `ink`       | `#FFFFFF` | Text, borders, filled buttons, progress fill   |
+| `paper`     | `#000000` | Background, text on filled buttons             |
+| `muted`     | `#999999` | Secondary text: hints, captions, stats         |
+| `hairline`  | `#333333` | Subtle dividers, progress track, disabled      |
 
 Nothing else. Disabled controls use `hairline` for border/icon and `muted`
 for any label.
 
-### Inverted mode (listening screen only)
+### One palette, every screen
 
-The hands-free listening screen (#29) inverts the palette so it is glanceable
-in the dark (car, evening walk) while staying monochrome:
+The whole app is white on black. The palette started as the listening
+screen's "inverted mode" and became the only mode; the `*-inv` tokens are
+retired — their values are the base tokens above. There is no light variant
+and no per-screen switching, so a screen opened on top of another (the key
+guide over Listen) never changes color.
 
-| Token           | Value     | Replaces   |
-|-----------------|-----------|------------|
-| `ink-inv`       | `#FFFFFF` | `ink`      |
-| `paper-inv`     | `#000000` | `paper`    |
-| `muted-inv`     | `#999999` | `muted`    |
-| `hairline-inv`  | `#333333` | `hairline` |
+What "dark" means in practice:
 
-Inversion applies to the whole screen, never to a single component. No other
-screen may use it.
+- **Every surface is `paper`.** Cards, text fields, and outline buttons are
+  black panels with an `ink` border — never a white or gray panel. Form
+  fields must not fall back to the browser's default white background.
+- **`ink` fills are the only large white areas**: the solid button, the
+  correct option, the play control, the banner. On black they attract far
+  more attention than they did on white, which is the point — keep them to
+  one per screen region (principle 2).
+- **Browser and system chrome is black too**: the status-bar/theme color,
+  the PWA splash background, scrollbars, and autofill all follow the
+  palette, so no white flashes on load or between screens.
+- Contrast: `ink` on `paper` 21:1, `muted` on `paper` 7.4:1. `hairline` is
+  decorative only — never the sole carrier of information.
 
 ## Typography
 
@@ -52,12 +60,33 @@ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, A
 
 | Style        | Mobile      | Web (≥768px) | Weight | Use                         |
 |--------------|-------------|--------------|--------|-----------------------------|
-| Word         | 36px / 1.2  | 48px / 1.2   | 600    | The Spanish word on the card|
-| Translation  | 24px / 1.3  | 30px / 1.3   | 400    | English translation         |
-| Phrase       | 17px / 1.5  | 19px / 1.5   | 400 italic | Example phrase          |
-| Body         | 16px / 1.5  | 16px / 1.5   | 400    | Messages, empty states      |
-| Caption      | 12px / 1.4  | 12px / 1.4   | 500, uppercase, 0.08em tracking | Progress counter, hints, banner |
-| Button       | 16px        | 16px         | 600    | All buttons                 |
+| Display      | 44px / 1.2  | 64px / 1.2   | 600    | Listening screen: the Spanish word in the big slot |
+| Display phrase | 28px / 1.4 | 40px / 1.4  | 600    | Listening screen: the Spanish phrase in the big slot |
+| Word         | 40px / 1.2  | 56px / 1.2   | 600    | The Spanish word on the card|
+| Translation  | 28px / 1.3  | 34px / 1.3   | 400    | English translation         |
+| Heading      | 28px        | 28px         | 600    | Screen and message headings, import results headline |
+| Subhead      | 22px        | 22px         | 600    | Word on the card back, masked key. At weight 400 in `muted`: the listening translation line |
+| Phrase       | 19px / 1.5  | 21px / 1.5   | 400 italic | Example phrase          |
+| Body         | 18px / 1.5  | 18px / 1.5   | 400    | Messages, empty states, list rows, text fields |
+| Small        | 16px / 1.45 | 16px / 1.45  | 400    | Dense instructional copy: key-setup intro, steps and verdict explanations, phrases in import results |
+| Caption      | 14px / 1.4  | 14px / 1.4   | 500, uppercase, 0.08em tracking | Progress counter, hints, banner, screen titles |
+| Note         | 14px / 1.4  | 14px / 1.4   | 400, sentence case, 0.02em tracking | Captions under buttons, import notes, "no voice" line |
+| Button       | 18px        | 18px         | 600    | All buttons (the compact link-button in key setup: 16px) |
+
+Nothing in the app is set smaller than 14px. Thin light-on-dark text is
+harder to read than the same text dark-on-light, so the two smallest styles
+grew the most (12 → 14px); the Display styles were already sized for a
+glance and did not change.
+
+**Bigger type never clips.** Button heights, hit areas, and spacing did not
+grow with the type, so screens are denser than before. Any screen whose
+content is taller than the viewport scrolls vertically; nothing may be cut
+off at the top or pushed out of reach at the bottom.
+
+**The word never leaves the card.** On a 375px phone the Word style fits
+about 11 characters beside the speaker. A longer entry wraps at its spaces
+("el / ayuntamiento"); a single word too long for one line breaks onto the
+next. It never shrinks and never overflows the card border.
 
 ## Spacing
 
@@ -67,7 +96,7 @@ mobile, 32px web.
 ## Components
 
 ### Card
-White panel, `1px solid ink` border, sharp corners. Centered in the
+`paper` panel, `1px solid ink` border, sharp corners. Centered in the
 viewport, max-width 560px on web, full-width minus 16px margins on mobile.
 Min-height ~55vh so front and back don't jump in size. The whole card is a
 tap/click target for "reveal" in the front state.
@@ -124,9 +153,10 @@ A `caption` counter ("7 / 23") plus a 2px-high bar: `hairline` track,
 session it sits between `✕` (left) and the mute switch (right).
 
 ### Text area (import)
-`1px solid ink` border, sharp corners, 16px body text, 16px padding, min
-height 8 lines. Placeholder in `muted`. Focus state: border stays `ink`,
-2px instead of 1px (no color change, no glow).
+`paper` background, `1px solid ink` border, sharp corners, 18px body text
+in `ink` (caret too), 16px padding, min height 8 lines. Placeholder in
+`muted`. Focus state: border stays `ink`, 2px instead of 1px (no color
+change, no glow). The one-line key field uses the same treatment.
 
 ### List row (import progress / results)
 Full-width row, 48px min height, hairline divider between rows. Left: the
@@ -142,7 +172,7 @@ glyphs are text-sized, monochrome:
 | word itself in `muted` | pending, not yet started |
 
 ### Option button (multiple-choice mode)
-Metrics of the standard button (48px min height, 16px/600), outline style,
+Metrics of the standard button (48px min height, 18px/600), outline style,
 stacked with 12px gaps. Feedback states after an answer:
 
 | State | Treatment |
@@ -154,16 +184,17 @@ stacked with 12px gaps. Feedback states after an answer:
 All options are inert once answered.
 
 ### Large controls (listening screen only)
-Driver-safe sizes, inverted palette: primary play/pause is a 96×96px solid
-`ink-inv` square with a `paper-inv` glyph; next-word is a 72×72px
-`1px solid ink-inv` outline square. Glyphs are plain geometric SVG
+Driver-safe sizes: primary play/pause is a 96×96px solid `ink` square with
+a `paper` glyph (disabled while loading: `hairline` fill); next-word is a
+72×72px `1px solid ink` outline square. Glyphs are plain geometric SVG
 (triangle, two bars, triangle+bar). Nothing on this screen may have a hit
 area under 48px.
 
 ### Banner (errors / sync)
-Full-width strip pinned to the top, `ink` background, `paper` caption text.
-Used only for data-loss-risk messages (e.g. failed sheet write). Never
-blocks interaction with the card.
+Full-width strip pinned to the top, `ink` background, `paper` caption text
+— on black, the brightest thing on the screen. Used only for
+data-loss-risk messages (e.g. failed sheet write). Never blocks interaction
+with the card.
 
 ## Keyboard (desktop web)
 
