@@ -52,19 +52,6 @@
 
   .btn { min-height: 48px; font-size: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; width: 100%; }
   .btn.solid { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
-
-  /* home menu */
-  .message { text-align: center; max-width: 360px; display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; }
-  .message h3 { font-size: 28px; font-weight: 600; }
-  .message p { font-size: 18px; line-height: 1.5; color: var(--muted); }
-  .menu { display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 20px; }
-  .desktop .menu { width: 280px; }
-  .mbtn { min-height: 48px; font-size: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-  .mbtn.solid { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
-  .mbtn.outline { background: var(--paper); color: var(--ink); border: 1px solid var(--ink); }
-  .mbtn.disabled { background: var(--paper); color: var(--muted); border: 1px solid var(--hairline); font-weight: 400; cursor: default; }
-  .btn-cap { font-size: 14px; color: var(--muted); letter-spacing: .02em; margin-top: -4px; }
-  .keys { font-size: 14px; color: var(--muted); letter-spacing: .08em; margin-top: 8px; }
 </style>
 <style>
   /* ---------- #100: progress row with ✕ and the mute switch ----------
@@ -92,49 +79,12 @@
 <body>
 
 <h1>Multiple-Choice Mode — Mockups (issues #31, #100)</h1>
-<div class="gallery-sub">Entry point on Home · question · correct / wrong feedback · unavailable state · muted states (#100) · spec: design/multiple-choice.md</div>
+<div class="gallery-sub">Question · correct / wrong feedback · muted states (#100) · entry point and unavailable state: home.html · spec: design/multiple-choice.md</div>
 
 <!-- ============ ENTRY POINT ============ -->
 <div class="state">
   <h2>1 · Entry point on Home</h2>
-  <p>No picker: "Choices" is a full-width button on the home menu, same size as the others, and starts a multiple-choice session directly. "Cards" starts a classic session. Spec: design/home-screen.md.</p>
-  <div class="frames">
-    <div>
-      <div class="frame-label">Mobile · 375</div>
-      <div class="phone"><div class="screen">
-        <div class="stage">
-          <div class="message">
-            <h3>IV Flash Cards</h3>
-            <p>14 due · 87 words</p>
-            <div class="menu">
-              <div class="mbtn solid">Cards</div>
-              <div class="mbtn outline">Choices</div>
-              <div class="mbtn outline">Listen</div>
-              <div class="mbtn outline">Import words</div>
-            </div>
-          </div>
-        </div>
-      </div></div>
-    </div>
-    <div>
-      <div class="frame-label">Web · 820</div>
-      <div class="desktop"><div class="screen">
-        <div class="stage">
-          <div class="message">
-            <h3>IV Flash Cards</h3>
-            <p>14 due · 87 words</p>
-            <div class="menu">
-              <div class="mbtn solid">Cards</div>
-              <div class="mbtn outline">Choices</div>
-              <div class="mbtn outline">Listen</div>
-              <div class="mbtn outline">Import words</div>
-            </div>
-            <div class="keys">enter · C · L · I</div>
-          </div>
-        </div>
-      </div></div>
-    </div>
-  </div>
+  <p>No picker: "Choices" is one of the three outline buttons in Home's Practice row and starts a multiple-choice session directly; "Cards" starts a classic session. The frames moved to home.html (state 1) when Home was redesigned for the Daily challenge (#101). Spec: design/home-screen.md.</p>
 </div>
 
 <!-- ============ QUESTION ============ -->
@@ -317,27 +267,7 @@
 <!-- ============ UNAVAILABLE ============ -->
 <div class="state">
   <h2>5 · Mode unavailable (fewer than 4 words)</h2>
-  <p>"Choices" button disabled (hairline border, muted text) with a persistent caption under it. Classic review unaffected.</p>
-  <div class="frames">
-    <div>
-      <div class="frame-label">Mobile · 375</div>
-      <div class="phone"><div class="screen">
-        <div class="stage">
-          <div class="message">
-            <h3>IV Flash Cards</h3>
-            <p>3 due · 3 words</p>
-            <div class="menu">
-              <div class="mbtn solid">Cards</div>
-              <div class="mbtn disabled">Choices</div>
-              <div class="btn-cap">Choices needs at least 4 words</div>
-              <div class="mbtn outline">Listen</div>
-              <div class="mbtn outline">Import words</div>
-            </div>
-          </div>
-        </div>
-      </div></div>
-    </div>
-  </div>
+  <p>"Choices" is disabled in Home's Practice row (hairline border, muted text) with a persistent caption under the row. Classic review unaffected. The frame moved to home.html (state 7). Spec: design/home-screen.md.</p>
 </div>
 
 <!-- ============ MUTED — QUESTION ============ -->

@@ -8,31 +8,22 @@ English options. Queue, scheduler, and stats are untouched — correct pick =
 ## Entry point (session start)
 
 The mode is started directly from the **home screen** (`home-screen.md`):
-there is no picker. Two full-width buttons, same size as the rest of the
-menu, each starting a session immediately:
-
-```
-┌──────────────────────┐
-│       ■ Cards        │   ← solid, starts a classic session
-└──────────────────────┘
-┌──────────────────────┐
-│       Choices        │   ← outline, starts a multiple-choice session
-└──────────────────────┘
-```
+there is no picker. **Cards** and **Choices** are two of the three outline
+buttons in Home's Practice row, each starting a session immediately.
 
 - Labels: **Cards** (classic) and **Choices** (multiple choice). One mode
-  per session, per the issue.
+  per Practice session, per the issue. The Daily challenge (#101) uses both
+  screens in one session: `daily-challenge.md`.
 - Nothing is selected or remembered — tapping a button *is* the choice.
   (The old localStorage mode memory is removed.)
-- In the nothing-due state both buttons turn outline and Listen becomes
-  the solid action; see `home-screen.md` states.
+- Both buttons are always outline; Home's solid button is the Daily
+  challenge.
 - **Unavailable:** with fewer than 4 words with distinct translations, the
   Choices button is disabled (hairline border, muted text) and tapping it
-  does nothing; a muted caption directly under it explains: "Choices needs
+  does nothing; a muted caption under the row explains: "Choices needs
   at least 4 words". The caption is always visible while disabled — not a
   tap-to-discover hint.
-- Keyboard (web): `C` starts Choices; `Enter`/`Space` starts the solid
-  action (Cards by default).
+- Keyboard (web): `C` starts Choices, `F` starts Cards.
 
 ## Question screen
 

@@ -9,11 +9,15 @@ interface; everything else stays out of the way.
    gradients, no rounded corners. Hierarchy is created with size, weight,
    and spacing only.
 2. **One primary action per screen.** The biggest tap target is always the
-   thing the learner should do next.
+   thing the learner should do next. When nothing is left to do (Home after
+   the day's challenge is finished), the screen has no solid button at all.
 3. **Same bones on web and mobile.** The card is a fixed-proportion panel
    centered in the viewport; only margins and font sizes scale.
-4. **Motion is optional.** A 150 ms opacity fade on card reveal/advance is
-   the only animation. The app must feel complete with animations disabled.
+4. **Motion is optional.** A 150 ms opacity fade is the only animation. It
+   is used on card reveal/advance and for the one step on the challenge
+   finish screen where the streak count changes and today's mark fills
+   (`daily-challenge.md`). The app must feel complete with animations
+   disabled.
 
 ## Color
 
@@ -43,9 +47,10 @@ What "dark" means in practice:
 - **`ink` fills are the only large white areas**: the solid button, the
   correct option, the play control, the banner. On black they attract far
   more attention than they did on white, which is the point — keep them to
-  one per screen region (principle 2). The one small `ink` fill is the mute
-  switch while muted (36px, see Components); it does not count against
-  that rule and may sit under the banner.
+  one per screen region (principle 2). Two small `ink` fills do not count
+  against that rule: the mute switch while muted (36px, see Components),
+  which may sit under the banner, and the done days of the day strip (24px
+  each), which sit above the challenge button.
 - **Browser and system chrome is black too**: the status-bar/theme color,
   the PWA splash background, scrollbars, and autofill all follow the
   palette, so no white flashes on load or between screens.
@@ -62,7 +67,7 @@ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, A
 
 | Style        | Mobile      | Web (≥768px) | Weight | Use                         |
 |--------------|-------------|--------------|--------|-----------------------------|
-| Display      | 44px / 1.2  | 64px / 1.2   | 600    | Listening screen: the Spanish word in the big slot |
+| Display      | 44px / 1.2  | 64px / 1.2   | 600    | Listening screen: the Spanish word in the big slot. The streak count (Home, challenge finish screen) |
 | Display phrase | 28px / 1.4 | 40px / 1.4  | 600    | Listening screen: the Spanish phrase in the big slot |
 | Word         | 40px / 1.2  | 56px / 1.2   | 600    | The Spanish word on the card|
 | Translation  | 28px / 1.3  | 34px / 1.3   | 400    | English translation         |
@@ -70,9 +75,9 @@ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, A
 | Subhead      | 22px        | 22px         | 600    | Word on the card back, masked key. At weight 400 in `muted`: the listening translation line |
 | Phrase       | 19px / 1.5  | 21px / 1.5   | 400 italic | Example phrase          |
 | Body         | 18px / 1.5  | 18px / 1.5   | 400    | Messages, empty states, list rows, text fields |
-| Small        | 16px / 1.45 | 16px / 1.45  | 400    | Dense instructional copy: key-setup intro, steps and verdict explanations, phrases in import results |
-| Caption      | 14px / 1.4  | 14px / 1.4   | 500, uppercase, 0.08em tracking | Progress counter, hints, banner, screen titles |
-| Note         | 14px / 1.4  | 14px / 1.4   | 400, sentence case, 0.02em tracking | Captions under buttons, import notes, "no voice" line |
+| Small        | 16px / 1.45 | 16px / 1.45  | 400    | Dense instructional copy: key-setup intro, steps and verdict explanations, phrases in import results, the first-time streak message |
+| Caption      | 14px / 1.4  | 14px / 1.4   | 500, uppercase, 0.08em tracking | Progress counter, hints, banner, screen titles, group labels ("PRACTICE"), the "NEW WORD" tag, shortcut letters |
+| Note         | 14px / 1.4  | 14px / 1.4   | 400, sentence case, 0.02em tracking | Captions under buttons, import notes, "no voice" line, second line of the challenge button, Home status line, weekday letters |
 | Button       | 18px        | 18px         | 600    | All buttons (the compact link-button in key setup: 16px) |
 
 Nothing in the app is set smaller than 14px. Thin light-on-dark text is
@@ -116,6 +121,49 @@ Disabled (either style): `hairline` border, `muted` text at regular weight,
 non-interactive — with a persistent `muted` caption directly below the
 button explaining why (e.g. "Choices needs at least 4 words" on Home).
 
+### Challenge button (Home)
+The primary button in a taller, two-line form, used only for the Daily
+challenge (#101): solid `ink`, full column width, 72px min height, sharp
+corners. Line 1 "Daily challenge" in the Button style; line 2 its state in
+the Note style ("10 words", "Continue · 4 / 10"), both `paper`, centered,
+2px apart. It is the tallest tap target on Home.
+
+**Done panel.** When today's challenge is finished the same box is no
+longer a button: `paper` fill, `1px solid hairline` border, line 1
+"✓ Daily challenge" in `ink`, line 2 "Done for today" in `muted`. Same size,
+not focusable. A `hairline` border always means "not tappable" (as on a
+disabled button); `ink` text means this is a result, not something
+unavailable.
+
+### Button row (Practice)
+Three outline buttons in one row, equal widths, 12px gaps, 48px min height,
+full column width: Cards, Choices, Listen. Above the row: a group label in
+the Caption style (`muted`), then one line in the Note style. Under the
+row, in this order when present: shortcut letters (web), then a disabled
+button's caption. Buttons in the row are never solid.
+
+### Streak block and day strip
+The streak (#101), on Home and on the challenge finish screen. Centered,
+not interactive.
+
+- **Count:** the number in the Display style, `ink`.
+- **Label:** "DAY STREAK", Caption style, `muted`, directly under the count.
+- **Day strip:** 16px under the label. Seven day marks in a row, 16px
+  gaps (264px wide), oldest left, today last. Each mark is a 24×24px slot
+  with the first letter of its weekday 6px under it (Note style, `muted`).
+
+| Day | Mark | Weekday letter |
+|-----|------|----------------|
+| Done | Solid `ink` square | `muted` |
+| Missed | Empty square, `1px solid muted` | `muted` |
+| Neutral (before the first challenge) | No square; a 4×4px `muted` square centered in the slot | `muted` |
+| Today, not finished | Empty square, `2px solid ink` | `ink`, weight 600 |
+| Today, finished | Solid `ink` square | `ink`, weight 600 |
+
+Every state differs from the others in shape or weight, never in tone
+alone: filled, thin outline, no box, heavy outline. Marks are squares; the
+system has no circles. Close-up: `design/mockups/home.html`, state 9.
+
 ### Icon button (speaker)
 32×32px icon inside a 48×48px hit area, always a bare glyph — no border,
 box or circle (an outline around a speaker glyph is reserved for the mute
@@ -155,7 +203,9 @@ diagonal slash through it (both in `design/mockups/review.html`).
 ### Progress
 A `caption` counter ("7 / 23") plus a 2px-high bar: `hairline` track,
 `ink` fill. Lives at the top of the screen, outside the card. In a review
-session it sits between `✕` (left) and the mute switch (right).
+session it sits between `✕` (left) and the mute switch (right). In the
+Daily challenge the counter is "correct / goal" and may carry a suffix:
+"4 / 10 · 2 TO REPEAT" (`daily-challenge.md`).
 
 ### Text area (import)
 `paper` background, `1px solid ink` border, sharp corners, 18px body text
@@ -209,7 +259,10 @@ with the card.
 - `M` — mute / unmute auto-play, in any state of a review session (Cards
   and Choices)
 - Shortcut keys are printed in `muted` caption under the corresponding
-  buttons on web only.
+  buttons on web only. A full-width button prints its key inside its left
+  edge instead (`paper` on a solid button).
+- Home and the challenge finish screen: `Enter` / `Space`, `F`, `C`, `L`,
+  `I` — see `home-screen.md`.
 
 ## Touch (mobile)
 

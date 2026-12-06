@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mockups — Daily Challenge: session and finish screen (issue #101)</title>
+<style>
+  /* ---------- gallery chrome (not part of the product UI) ---------- */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  /* tokens per design/design-system.md */
+  :root { --ink: #FFFFFF; --paper: #000000; --muted: #999999; --hairline: #333333; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #F4F4F4; color: #000; padding: 40px; }
+  h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .gallery-sub { font-size: 13px; color: #666; margin-bottom: 40px; }
+  .part { font-size: 16px; font-weight: 600; margin: 0 0 24px; padding-top: 8px; border-top: 1px solid #000; max-width: 1240px; }
+  .state { margin-bottom: 56px; }
+  .state > h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
+  .state > p { font-size: 13px; color: #666; margin-bottom: 16px; max-width: 720px; }
+  .frames { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  .frame-label { font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+  .phone, .desktop { border: 1px solid #000; background: var(--paper); overflow: hidden; }
+  .phone { width: 375px; height: 700px; }
+  .desktop { width: 820px; height: 640px; }
+  .screen { background: var(--paper); color: var(--ink); width: 100%; height: 100%; display: flex; flex-direction: column; }
+  .defs { position: absolute; width: 0; height: 0; }
+
+  /* ---------- session chrome: same components as review.html / choice.html ---------- */
+  .banner { background: var(--ink); color: var(--paper); text-align: center; font-size: 14px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; padding: 10px 16px; }
+  .progress.row { display: flex; align-items: center; gap: 4px; padding: 8px 16px 0; }
+  .desktop .progress.row { max-width: 560px; width: 100%; margin: 0 auto; padding: 24px 0 0; }
+  .progress-body { flex: 1; }
+  .progress .count { font-size: 14px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .bar { height: 2px; background: var(--hairline); }
+  .bar .fill { height: 2px; background: var(--ink); }
+  .close { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 22px; color: var(--ink); cursor: pointer; }
+  .mute { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: flex-end; cursor: pointer; }
+  .mute .box { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--ink); background: var(--paper); }
+  .mute .box svg { width: 20px; height: 20px; fill: var(--ink); }
+  .mute-key { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--muted); margin: 0 -8px 0 8px; }
+  .phone .mute-key { display: none; }
+
+  .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 16px; gap: 16px; }
+  .desktop .stage > * { max-width: 560px; width: 100%; }
+  .card { background: var(--paper); border: 1px solid var(--ink); width: 100%; padding: 24px; }
+  .desktop .card { padding: 32px; }
+  /* Card format: the tall, tappable card of Cards mode */
+  .card.tall { display: flex; flex-direction: column; min-height: 340px; cursor: pointer; }
+  .desktop .card.tall { min-height: 300px; }
+  .card-center { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; }
+  .word { font-size: 40px; font-weight: 600; line-height: 1.2; display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .desktop .word { font-size: 56px; }
+  .word-small { font-size: 22px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .hint { font-size: 14px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: center; }
+  /* #101: marks a never-reviewed word on the card front, challenge only */
+  .tag { font-size: 14px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: center; }
+  .divider { border: none; border-top: 1px solid var(--hairline); margin: 16px 0; width: 100%; }
+  .choices .divider { margin: 20px 0 16px; }
+  .translation { font-size: 28px; line-height: 1.3; }
+  .desktop .translation { font-size: 34px; }
+  .phrase { font-size: 19px; font-style: italic; line-height: 1.5; display: flex; gap: 10px; align-items: flex-start; }
+  .desktop .phrase { font-size: 21px; }
+  .choices .phrase { justify-content: center; }
+  .speaker { width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .speaker svg { width: 24px; height: 24px; fill: var(--ink); }
+  .speaker.sm { width: 32px; height: 32px; }
+  .speaker.sm svg { width: 18px; height: 18px; }
+
+  .grades { display: flex; gap: 12px; width: 100%; padding: 0 16px 16px; }
+  .desktop .grades { max-width: 560px; margin: 0 auto; padding: 0 0 8px; }
+  .grades .btn { flex: 1; }
+  .keys { display: flex; gap: 12px; max-width: 560px; margin: 0 auto; width: 100%; padding-bottom: 24px; }
+  .keys span { flex: 1; text-align: center; font-size: 14px; color: var(--muted); letter-spacing: .08em; }
+
+  .options { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+  .opt { min-height: 48px; font-size: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; position: relative; }
+  .opt .key { position: absolute; left: 16px; font-size: 14px; font-weight: 500; color: var(--muted); }
+  .opt.correct { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .opt.correct .key { color: var(--paper); }
+  .opt.wrong .label { text-decoration: line-through; }
+  .opt.faded { border-color: var(--hairline); color: var(--muted); font-weight: 400; }
+  .opt.faded .key { color: var(--hairline); }
+  .phone .opt .key { display: none; }
+
+  .btn { min-height: 48px; font-size: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
+  .btn.solid { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
+  .btn.outline { background: var(--paper); color: var(--ink); border: 1px solid var(--ink); }
+  .btn.disabled { background: var(--paper); color: var(--muted); border: 1px solid var(--hairline); font-weight: 400; cursor: default; }
+  .btn.wide { width: 100%; }
+
+  /* ---------- finish screen: the Home column and its components (home.html) ---------- */
+  .finish-stage { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 16px; }
+  .finish { width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .desktop .finish { width: 360px; }
+  .title { font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 24px; }
+  .streak { display: flex; flex-direction: column; align-items: center; }
+  .streak .num { font-size: 44px; font-weight: 600; line-height: 1.2; }
+  .desktop .streak .num { font-size: 64px; }
+  .streak .lbl { font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .strip { display: flex; gap: 16px; margin-top: 16px; }
+  .day { width: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .day .mark { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+  .day .wd { font-size: 14px; line-height: 1.4; letter-spacing: .02em; color: var(--muted); }
+  .day.done .mark { background: var(--ink); }
+  .day.missed .mark { border: 1px solid var(--muted); }
+  .day.none .mark::after { content: ""; width: 4px; height: 4px; background: var(--muted); }
+  .day.open .mark { border: 2px solid var(--ink); }
+  .day.today .wd { color: var(--ink); font-weight: 600; }
+  .finish-msg { font-size: 18px; line-height: 1.5; color: var(--muted); margin-top: 16px; }
+  .warn { font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 12px; }
+  .finish .done-btn { margin-top: 24px; }
+  .group-label { font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 32px; }
+  .status { font-size: 14px; line-height: 1.4; letter-spacing: .02em; color: var(--muted); margin-top: 4px; }
+  .row3 { display: flex; gap: 12px; width: 100%; margin-top: 12px; }
+  .row3 .btn { flex: 1; min-width: 0; }
+  .btn-cap { font-size: 14px; line-height: 1.4; color: var(--muted); letter-spacing: .02em; margin-top: 8px; }
+  .btn .key { position: absolute; left: 16px; font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--muted); }
+  .btn.solid .key { color: var(--paper); }
+  .keys3 { display: flex; gap: 12px; width: 100%; margin-top: 8px; }
+  .keys3 span { flex: 1; text-align: center; font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; color: var(--muted); }
+  .phone .btn .key, .phone .keys3 { display: none; }
+  .arrow { align-self: center; font-size: 28px; color: #000; }
+</style>
+</head>
+<body>
+
+<!-- Speaker glyphs (design-system.md): the per-card speaker and the mute switch, sound on -->
+<svg class="defs" aria-hidden="true">
+  <symbol id="spk" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></symbol>
+</svg>
+
+<h1>Daily Challenge — Mockups</h1>
+<div class="gallery-sub">Issue #101 · the mixed session (Card and Choices in one run) and the finish screen · Home is in home.html · spec: design/daily-challenge.md · white on black only</div>
+
+<div class="part">Part 1 — The mixed session</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>1 · A new word: Card, front</h2>
+  <p>A word that was never reviewed is shown as a Card. “NEW WORD” at the top of the card says why this one is not a question. The counter shows words answered correctly out of today's goal (3 of 10 here), not the position in a queue. Everything else is the Cards front from Practice: tap to reveal, speaker, ✕, mute switch.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375</div>
+      <div class="phone" id="s-new-front-m"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body"><div class="count">3 / 10</div><div class="bar"><div class="fill" style="width:30%"></div></div></div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg><use href="#spk"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card tall">
+            <div class="tag">New word</div>
+            <div class="card-center"><div class="word">el bolígrafo <span class="speaker"><svg><use href="#spk"/></svg></span></div></div>
+            <div class="hint">tap to reveal</div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="frame-label">Web · 820</div>
+      <div class="desktop" id="s-new-front-w"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body"><div class="count">3 / 10</div><div class="bar"><div class="fill" style="width:30%"></div></div></div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg><use href="#spk"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card tall">
+            <div class="tag">New word</div>
+            <div class="card-center"><div class="word">el bolígrafo <span class="speaker"><svg><use href="#spk"/></svg></span></div></div>
+            <div class="hint">press space to reveal</div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>2 · A new word: Card, back</h2>
+  <p>The Cards back from Practice, unchanged: translation, phrase, and the two grades. The tag is gone; it belongs to the front. “Knew it” counts the word (4 / 10). “Didn't know” does not: the word comes back later in this session as a question.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375</div>
+      <div class="phone" id="s-new-back-m"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body"><div class="count">3 / 10</div><div class="bar"><div class="fill" style="width:30%"></div></div></div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg><use href="#spk"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card tall">
+            <div class="word-small">el bolígrafo <span class="speaker sm"><svg><use href="#spk"/></svg></span></div>
+            <hr class="divider">
+            <div class="card-center" style="align-items:flex-start; gap:20px;">
+              <div class="translation">pen</div>
+              <div class="phrase"><span class="speaker sm"><svg><use href="#spk"/></svg></span>¿Me prestas tu bolígrafo?</div>
+            </div>
+          </div>
+        </div>
+        <div class="grades"><div class="btn outline">Didn't know</div><div class="btn solid">Knew it</div></div>
+      </div></div>
+    </div>
+    <div>
+      <div class="frame-label">Web · 820</div>
+      <div class="desktop" id="s-new-back-w"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body"><div class="count">3 / 10</div><div class="bar"><div class="fill" style="width:30%"></div></div></div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg><use href="#spk"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card tall">
+            <div class="word-small">el bolígrafo <span class="speaker sm"><svg><use href="#spk"/></svg></span></div>
+            <hr class="divider">
+            <div class="card-center" style="align-items:flex-start; gap:20px;">
+              <div class="translation">pen</div>
+              <div class="phrase"><span class="speaker sm"><svg><use href="#spk"/></svg></span>¿Me prestas tu bolígrafo?</div>
+            </div>
+          </div>
+        </div>
+        <div class="grades"><div class="btn outline">Didn't know</div><div class="btn solid">Knew it</div></div>
+        <div class="keys"><span>1 or ←</span><span>2 or →</span></div>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>3 · The next word was reviewed before: Choices</h2>
+  <p>After “Didn't know” on the card above. The count stays at 3 and the counter gains “· 1 TO REPEAT”: one word is waiting to come back. The next word has been reviewed before, so it is a question: the Choices screen from Practice. The progress row does not move between the two formats; everything below it is swapped with the usual 150 ms fade.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375</div>
+      <div class="phone" id="s-question-m"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body"><div class="count">3 / 10 · 1 to repeat</div><div class="bar"><div class="fill" style="width:30%"></div></div></div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg><use href="#spk"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card choices"><div class="word">la ventana <span class="speaker"><svg><use href="#spk"/></svg></span></div></div>
+          <div class="options">
+            <div class="opt"><span class="key">1</span><span class="label">table</span></div>
+            <div class="opt"><span class="key">2</span><span class="label">window</span></div>
+            <div class="opt"><span class="key">3</span><span class="label">library</span></div>
+            <div class="opt"><span class="key">4</span><span class="label">to run</span></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="frame-label">Web · 820</div>
+      <div class="desktop" id="s-question-w"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body"><div class="count">3 / 10 · 1 to repeat</div><div class="bar"><div class="fill" style="width:30%"></div></div></div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg><use href="#spk"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card choices"><div class="word">la ventana <span class="speaker"><svg><use href="#spk"/></svg></span></div></div>
+          <div class="options">
+            <div class="opt"><span class="key">1</span><span class="label">table</span></div>
+            <div class="opt"><span class="key">2</span><span class="label">window</span></div>
+            <div class="opt"><span class="key">3</span><span class="label">library</span></div>
+            <div class="opt"><span class="key">4</span><span class="label">to run</span></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>4 · Answered: correct and wrong</h2>
+  <p>The Choices feedback from Practice. The counter changes at the moment of the answer, while the feedback is on screen. Left, a correct pick: 3 becomes 4 and the bar grows. Right, a wrong pick on a later word: the count stays at 4 and “to repeat” goes from 1 to 2.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375 · correct</div>
+      <div class="phone" id="s-correct-m"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body"><div class="count">4 / 10 · 1 to repeat</div><div class="bar"><div class="fill" style="width:40%"></div></div></div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg><use href="#spk"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card choices">
+            <div class="word">la ventana <span class="speaker"><svg><use href="#spk"/></svg></span></div>
+            <hr class="divider">
+            <div class="phrase"><span class="speaker sm"><svg><use href="#spk"/></svg></span>Abre la ventana, por favor.</div>
+          </div>
+          <div class="options">
+            <div class="opt faded"><span class="label">table</span></div>
+            <div class="opt correct"><span class="label">✓ window</span></div>
+            <div class="opt faded"><span class="label">library</span></div>
+            <div class="opt faded"><span class="label">to run</span></div>
+          </div>
+          <div class="btn solid wide">Next</div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="frame-label">Mobile · 375 · wrong</div>
+      <div class="phone" id="s-wrong-m"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body"><div class="count">4 / 10 · 2 to repeat</div><div class="bar"><div class="fill" style="width:40%"></div></div></div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg><use href="#spk"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card choices">
+            <div class="word">caminar <span class="speaker"><svg><use href="#spk"/></svg></span></div>
+            <hr class="divider">
+            <div class="phrase"><span class="speaker sm"><svg><use href="#spk"/></svg></span>Me gusta caminar por el parque.</div>
+          </div>
+          <div class="options">
+            <div class="opt wrong"><span class="label">✕ to run</span></div>
+            <div class="opt faded"><span class="label">fast</span></div>
+            <div class="opt correct"><span class="label">✓ to walk</span></div>
+            <div class="opt faded"><span class="label">town hall</span></div>
+          </div>
+          <div class="btn solid wide">Next</div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>5 · A missed word comes back · the last word</h2>
+  <p>Left: the new word that got “Didn't know” in state 2 returns later. It has been seen now, so it returns as a question and without the tag. Right: the last correct answer. The counter reads 10 / 10, the bar is full, and Next leads to the finish screen.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375 · missed word returns</div>
+      <div class="phone" id="s-return-m"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body"><div class="count">8 / 10 · 2 to repeat</div><div class="bar"><div class="fill" style="width:80%"></div></div></div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg><use href="#spk"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card choices"><div class="word">el bolígrafo <span class="speaker"><svg><use href="#spk"/></svg></span></div></div>
+          <div class="options">
+            <div class="opt"><span class="label">fast</span></div>
+            <div class="opt"><span class="label">town hall</span></div>
+            <div class="opt"><span class="label">pen</span></div>
+            <div class="opt"><span class="label">to walk</span></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="frame-label">Mobile · 375 · last word answered</div>
+      <div class="phone" id="s-last-m"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body"><div class="count">10 / 10</div><div class="bar"><div class="fill" style="width:100%"></div></div></div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg><use href="#spk"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card choices">
+            <div class="word">caminar <span class="speaker"><svg><use href="#spk"/></svg></span></div>
+            <hr class="divider">
+            <div class="phrase"><span class="speaker sm"><svg><use href="#spk"/></svg></span>Me gusta caminar por el parque.</div>
+          </div>
+          <div class="options">
+            <div class="opt faded"><span class="label">town hall</span></div>
+            <div class="opt faded"><span class="label">to run</span></div>
+            <div class="opt faded"><span class="label">fast</span></div>
+            <div class="opt correct"><span class="label">✓ to walk</span></div>
+          </div>
+          <div class="btn solid wide">Next</div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>6 · Choices unavailable: everything is a Card</h2>
+  <p>With fewer than 4 words with distinct translations the whole challenge runs as Cards. A word reviewed before is a plain card with no tag; only never-reviewed words carry “NEW WORD”. The goal is the size of the vocabulary (3 here).</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375</div>
+      <div class="phone" id="s-cards-only-m"><div class="screen">
+        <div class="progress row">
+          <span class="close">&#10005;</span>
+          <div class="progress-body"><div class="count">1 / 3</div><div class="bar"><div class="fill" style="width:33%"></div></div></div>
+          <span class="mute-key">M</span>
+          <span class="mute"><span class="box"><svg><use href="#spk"/></svg></span></span>
+        </div>
+        <div class="stage">
+          <div class="card tall">
+            <div class="card-center"><div class="word">la mesa <span class="speaker"><svg><use href="#spk"/></svg></span></div></div>
+            <div class="hint">tap to reveal</div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<div class="part">Part 2 — The finish screen</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>7 · The streak moment</h2>
+  <p>The screen opens in the “before” state: yesterday's count and today's mark still open. After 400 ms, in one step, the number changes and today's mark fills, both with the usual 150 ms fade. Nothing else moves. With reduced motion the “after” state is shown at once. Done is the solid button; “Keep practicing” is the Practice row itself, so a mode is one tap away.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375 · before (first 400 ms)</div>
+      <div class="phone" id="f-before-m"><div class="screen"><div class="finish-stage">
+        <div class="finish">
+          <div class="title">Daily challenge done</div>
+          <div class="streak">
+            <div class="num">4</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day open today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="finish-msg">Come back tomorrow to keep it going.</div>
+          <div class="btn solid wide done-btn"><span class="key">enter</span>Done</div>
+          <div class="group-label">Keep practicing</div>
+          <div class="status">8 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="keys3"><span>F</span><span>C</span><span>L</span></div>
+        </div>
+      </div></div></div>
+    </div>
+    <div class="arrow">→</div>
+    <div>
+      <div class="frame-label">Mobile · 375 · after</div>
+      <div class="phone" id="f-after-m"><div class="screen"><div class="finish-stage">
+        <div class="finish">
+          <div class="title">Daily challenge done</div>
+          <div class="streak">
+            <div class="num">5</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day done today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="finish-msg">Come back tomorrow to keep it going.</div>
+          <div class="btn solid wide done-btn"><span class="key">enter</span>Done</div>
+          <div class="group-label">Keep practicing</div>
+          <div class="status">8 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="keys3"><span>F</span><span>C</span><span>L</span></div>
+        </div>
+      </div></div></div>
+    </div>
+    <div>
+      <div class="frame-label">Web · 820 · after</div>
+      <div class="desktop" id="f-after-w"><div class="screen"><div class="finish-stage">
+        <div class="finish">
+          <div class="title">Daily challenge done</div>
+          <div class="streak">
+            <div class="num">5</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day done today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="finish-msg">Come back tomorrow to keep it going.</div>
+          <div class="btn solid wide done-btn"><span class="key">enter</span>Done</div>
+          <div class="group-label">Keep practicing</div>
+          <div class="status">8 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="keys3"><span>F</span><span>C</span><span>L</span></div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>8 · The first finished challenge · Choices unavailable</h2>
+  <p>Left: the first challenge the learner ever finishes takes the streak from 0 to 1; the six earlier days stay neutral. The same screen follows a lost streak, with missed days in the strip. Right: with a small vocabulary Choices is disabled in the row with its caption, exactly as on Home.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375 · first finish (after)</div>
+      <div class="phone" id="f-first-m"><div class="screen"><div class="finish-stage">
+        <div class="finish">
+          <div class="title">Daily challenge done</div>
+          <div class="streak">
+            <div class="num">1</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day none"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day done today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="finish-msg">Come back tomorrow to keep it going.</div>
+          <div class="btn solid wide done-btn">Done</div>
+          <div class="group-label">Keep practicing</div>
+          <div class="status">83 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+        </div>
+      </div></div></div>
+    </div>
+    <div>
+      <div class="frame-label">Mobile · 375 · Choices unavailable</div>
+      <div class="phone" id="f-small-m"><div class="screen"><div class="finish-stage">
+        <div class="finish">
+          <div class="title">Daily challenge done</div>
+          <div class="streak">
+            <div class="num">2</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day none"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day done today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="finish-msg">Come back tomorrow to keep it going.</div>
+          <div class="btn solid wide done-btn">Done</div>
+          <div class="group-label">Keep practicing</div>
+          <div class="status">Nothing due · next 3 tomorrow</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn disabled">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="btn-cap">Choices needs at least 4 words</div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>9 · Today is not saved yet</h2>
+  <p>Saving the finished day failed and is being retried. The banner is the same one as for review progress. The finish screen shows the streak as earned and adds one warning line under the message, so the day is never lost silently. The line and the banner disappear when the save goes through. All buttons keep working.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375</div>
+      <div class="phone" id="f-unsaved-m"><div class="screen">
+        <div class="banner">Couldn't save progress — retrying</div>
+        <div class="finish-stage">
+        <div class="finish">
+          <div class="title">Daily challenge done</div>
+          <div class="streak">
+            <div class="num">5</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day done today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="finish-msg">Come back tomorrow to keep it going.</div>
+          <div class="warn">Today is not saved yet — retrying in the background</div>
+          <div class="btn solid wide done-btn">Done</div>
+          <div class="group-label">Keep practicing</div>
+          <div class="status">8 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

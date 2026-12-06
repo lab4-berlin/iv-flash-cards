@@ -8,6 +8,9 @@ Mockups: open `design/mockups/review.html` in a browser — it shows every
 state below in both a mobile (375px) and a web frame, pixel-styled with the
 tokens from `design-system.md`.
 
+The Daily challenge (#101) shows never-reviewed words on this screen inside
+a mixed session; what differs there is in `daily-challenge.md`.
+
 ## Screen anatomy
 
 ```

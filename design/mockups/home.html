@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mockups — Home Screen</title>
+<title>Mockups — Home Screen (issue #101)</title>
 <style>
+  /* ---------- gallery chrome (not part of the product UI) ---------- */
   * { margin: 0; padding: 0; box-sizing: border-box; }
   /* tokens per design/design-system.md */
   :root { --ink: #FFFFFF; --paper: #000000; --muted: #999999; --hairline: #333333; }
@@ -17,159 +18,536 @@
   .frames { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
   .frame-label { font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
   .phone, .desktop { border: 1px solid #000; background: var(--paper); overflow: hidden; }
-  .phone { width: 375px; height: 640px; }
-  .desktop { width: 820px; height: 560px; }
+  .phone { width: 375px; height: 667px; }
+  .desktop { width: 820px; height: 700px; }
   .screen { background: var(--paper); color: var(--ink); width: 100%; height: 100%; display: flex; flex-direction: column; }
 
+  /* ---------- product UI, per design-system.md ---------- */
   .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 16px; }
+
+  /* Home column: the full width minus the 16px stage padding on mobile,
+     360px on web. Everything on Home lives in this one column. */
+  .home { width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .desktop .home { width: 360px; }
+  .title { font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 24px; }
+
+  /* Streak block: count, label, 7-day strip (design-system.md) */
+  .streak { display: flex; flex-direction: column; align-items: center; }
+  .streak .num { font-size: 44px; font-weight: 600; line-height: 1.2; }
+  .desktop .streak .num { font-size: 64px; }
+  .streak .lbl { font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .strip { display: flex; gap: 16px; margin-top: 16px; }
+  .day { width: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .day .mark { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+  .day .wd { font-size: 14px; line-height: 1.4; letter-spacing: .02em; color: var(--muted); }
+  .day.done .mark { background: var(--ink); }
+  .day.missed .mark { border: 1px solid var(--muted); }
+  .day.none .mark::after { content: ""; width: 4px; height: 4px; background: var(--muted); }
+  .day.open .mark { border: 2px solid var(--ink); }
+  .day.today .wd { color: var(--ink); font-weight: 600; }
+  .streak-msg { font-size: 16px; line-height: 1.45; color: var(--muted); margin-top: 12px; }
+
+  /* Challenge button: the one solid action, two lines, 72px */
+  .challenge { width: 100%; min-height: 72px; margin-top: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; position: relative; cursor: pointer; }
+  .challenge .name { font-size: 18px; font-weight: 600; line-height: 1.3; }
+  .challenge .sub { font-size: 14px; line-height: 1.4; letter-spacing: .02em; }
+  .challenge.solid { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
+  /* Done today: same footprint, not a button — hairline border, no fill */
+  .challenge.done { background: var(--paper); color: var(--ink); border: 1px solid var(--hairline); cursor: default; }
+  .challenge.done .sub { color: var(--muted); }
+
+  /* Practice group */
+  .group-label { font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 32px; }
+  .status { font-size: 14px; line-height: 1.4; letter-spacing: .02em; color: var(--muted); margin-top: 4px; }
+  .row3 { display: flex; gap: 12px; width: 100%; margin-top: 12px; }
+  .row3 .btn { flex: 1; min-width: 0; }
+  .btn { min-height: 48px; font-size: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
+  .btn.solid { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
+  .btn.outline { background: var(--paper); color: var(--ink); border: 1px solid var(--ink); }
+  .btn.disabled { background: var(--paper); color: var(--muted); border: 1px solid var(--hairline); font-weight: 400; cursor: default; }
+  .btn.wide { width: 100%; }
+  .btn-cap { font-size: 14px; line-height: 1.4; color: var(--muted); letter-spacing: .02em; margin-top: 8px; }
+  .import { margin-top: 24px; }
+
+  /* Shortcut captions, web only */
+  .key { position: absolute; left: 16px; font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--muted); }
+  .solid .key { color: var(--paper); }
+  .keys3 { display: flex; gap: 12px; width: 100%; margin-top: 8px; }
+  .keys3 span { flex: 1; text-align: center; font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; color: var(--muted); }
+  .phone .key, .phone .keys3 { display: none; }
+
+  /* Message states (empty sheet) — unchanged */
   .message { text-align: center; max-width: 360px; display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; }
-  /* Mobile: the menu is sized by the screen, not by the text — it spans the
-     full frame width minus the 16px stage padding on each side. */
   .phone .message { max-width: none; }
   .message h3 { font-size: 28px; font-weight: 600; }
   .message p { font-size: 18px; line-height: 1.5; color: var(--muted); }
   .menu { display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 20px; }
   .desktop .menu { width: 280px; }
-  .btn { min-height: 48px; font-size: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-  .btn.solid { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
-  .btn.outline { background: var(--paper); color: var(--ink); border: 1px solid var(--ink); }
-  .btn.disabled { background: var(--paper); color: var(--muted); border: 1px solid var(--hairline); font-weight: 400; cursor: default; }
-  .btn-cap { font-size: 14px; color: var(--muted); letter-spacing: .02em; margin-top: -4px; }
-  .keys { font-size: 14px; color: var(--muted); letter-spacing: .08em; margin-top: 8px; }
+
+  /* Close-up strip (gallery only) */
+  .closeup { display: inline-flex; gap: 32px; align-items: flex-start; background: var(--paper); border: 1px solid #000; padding: 32px 40px; color: var(--ink); }
+  .closeup .item { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 150px; }
+  .closeup .zoom { zoom: 3; }
+  .closeup .cap { font-size: 14px; color: var(--muted); text-align: center; line-height: 1.4; }
 </style>
 </head>
 <body>
 
 <h1>Home Screen — Mockups</h1>
-<div class="gallery-sub">New top-level screen for the V2 milestone · entry points for Cards (#2), Choices (#31), Listen (#29), Import (#27) · spec: design/home-screen.md</div>
+<div class="gallery-sub">Issue #101: Daily challenge and streak · spec: design/home-screen.md, design/daily-challenge.md · tokens per design/design-system.md · white on black only</div>
 
+<!-- ============================================================ -->
 <div class="state">
-  <h2>1 · Default (words due)</h2>
-  <p>Sign-in lands here instead of auto-starting review. Four equal buttons, each starting its mode directly; Cards is the solid action. Web shows keyboard shortcuts.</p>
+  <h2>1 · Daily challenge not started</h2>
+  <p>The streak block (count, label, last 7 days ending today) sits on top. The Daily challenge is the one solid button and the biggest tap target; its second line is the size of today's set. Today's mark is open: a heavier outline and the weekday letter in ink. Practice is a row of three outline buttons under its own label, with the status line; Import is the last button. Web prints the shortcuts.</p>
   <div class="frames">
     <div>
       <div class="frame-label">Mobile · 375</div>
-      <div class="phone"><div class="screen">
-        <div class="stage">
-          <div class="message">
-            <h3>IV Flash Cards</h3>
-            <p>14 due · 87 words</p>
-            <div class="menu">
-              <div class="btn solid">Cards</div>
-              <div class="btn outline">Choices</div>
-              <div class="btn outline">Listen</div>
-              <div class="btn outline">Import words</div>
+      <div class="phone" id="home-not-started-m"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">4</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day open today"><span class="mark"></span><span class="wd">W</span></div>
             </div>
           </div>
+          <div class="challenge solid"><span class="key">enter</span><span class="name">Daily challenge</span><span class="sub">10 words</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">14 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="keys3"><span>F</span><span>C</span><span>L</span></div>
+          <div class="btn outline wide import"><span class="key">I</span>Import words</div>
         </div>
-      </div></div>
+      </div></div></div>
     </div>
     <div>
       <div class="frame-label">Web · 820</div>
-      <div class="desktop"><div class="screen">
-        <div class="stage">
-          <div class="message">
-            <h3>IV Flash Cards</h3>
-            <p>14 due · 87 words</p>
-            <div class="menu">
-              <div class="btn solid">Cards</div>
-              <div class="btn outline">Choices</div>
-              <div class="btn outline">Listen</div>
-              <div class="btn outline">Import words</div>
+      <div class="desktop" id="home-not-started-w"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">4</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day open today"><span class="mark"></span><span class="wd">W</span></div>
             </div>
-            <div class="keys">enter · C · L · I</div>
           </div>
+          <div class="challenge solid"><span class="key">enter</span><span class="name">Daily challenge</span><span class="sub">10 words</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">14 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="keys3"><span>F</span><span>C</span><span>L</span></div>
+          <div class="btn outline wide import"><span class="key">I</span>Import words</div>
         </div>
-      </div></div>
+      </div></div></div>
     </div>
   </div>
 </div>
 
+<!-- ============================================================ -->
 <div class="state">
-  <h2>2 · Nothing due</h2>
-  <p>When 0 words are due, Listen becomes the solid button; Cards and Choices turn outline. Order and labels don't change — the status line explains that a session would be reviewing ahead.</p>
+  <h2>2 · Daily challenge in progress</h2>
+  <p>The learner left the challenge midway (✕ or closed the app), on this or another device. Only the button's second line changes: “Continue” and the count of words answered correctly. The streak and today's mark do not move until the challenge is finished.</p>
   <div class="frames">
     <div>
       <div class="frame-label">Mobile · 375</div>
-      <div class="phone"><div class="screen">
-        <div class="stage">
-          <div class="message">
-            <h3>IV Flash Cards</h3>
-            <p>Nothing due · next 12 tomorrow</p>
-            <div class="menu">
-              <div class="btn outline">Cards</div>
-              <div class="btn outline">Choices</div>
-              <div class="btn solid">Listen</div>
-              <div class="btn outline">Import words</div>
+      <div class="phone" id="home-in-progress-m"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">4</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day open today"><span class="mark"></span><span class="wd">W</span></div>
             </div>
           </div>
+          <div class="challenge solid"><span class="key">enter</span><span class="name">Daily challenge</span><span class="sub">Continue · 4 / 10</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">11 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="keys3"><span>F</span><span>C</span><span>L</span></div>
+          <div class="btn outline wide import"><span class="key">I</span>Import words</div>
         </div>
-      </div></div>
+      </div></div></div>
     </div>
     <div>
       <div class="frame-label">Web · 820</div>
-      <div class="desktop"><div class="screen">
-        <div class="stage">
-          <div class="message">
-            <h3>IV Flash Cards</h3>
-            <p>Nothing due · next 12 tomorrow</p>
-            <div class="menu">
-              <div class="btn outline">Cards</div>
-              <div class="btn outline">Choices</div>
-              <div class="btn solid">Listen</div>
-              <div class="btn outline">Import words</div>
+      <div class="desktop" id="home-in-progress-w"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">4</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day open today"><span class="mark"></span><span class="wd">W</span></div>
             </div>
-            <div class="keys">enter · C · L · I</div>
           </div>
+          <div class="challenge solid"><span class="key">enter</span><span class="name">Daily challenge</span><span class="sub">Continue · 4 / 10</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">11 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="keys3"><span>F</span><span>C</span><span>L</span></div>
+          <div class="btn outline wide import"><span class="key">I</span>Import words</div>
         </div>
-      </div></div>
+      </div></div></div>
     </div>
   </div>
 </div>
 
+<!-- ============================================================ -->
 <div class="state">
-  <h2>3 · Choices unavailable (fewer than 4 words)</h2>
-  <p>The Choices button is disabled (hairline border, muted text) with a persistent caption under it. Combines with the other states.</p>
+  <h2>3 · Done today</h2>
+  <p>Today's mark is solid and the streak has gone up. The challenge is no longer a button: the same 72px footprint with a hairline border, a ✓ and “Done for today”. Home has no solid button in this state, and Enter does nothing. Practice and Import are unchanged.</p>
   <div class="frames">
     <div>
       <div class="frame-label">Mobile · 375</div>
-      <div class="phone"><div class="screen">
-        <div class="stage">
-          <div class="message">
-            <h3>IV Flash Cards</h3>
-            <p>3 due · 3 words</p>
-            <div class="menu">
-              <div class="btn solid">Cards</div>
-              <div class="btn disabled">Choices</div>
-              <div class="btn-cap">Choices needs at least 4 words</div>
-              <div class="btn outline">Listen</div>
-              <div class="btn outline">Import words</div>
+      <div class="phone" id="home-done-m"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">5</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day done today"><span class="mark"></span><span class="wd">W</span></div>
             </div>
           </div>
+          <div class="challenge done"><span class="name">✓ Daily challenge</span><span class="sub">Done for today</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">8 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="keys3"><span>F</span><span>C</span><span>L</span></div>
+          <div class="btn outline wide import"><span class="key">I</span>Import words</div>
         </div>
-      </div></div>
+      </div></div></div>
+    </div>
+    <div>
+      <div class="frame-label">Web · 820</div>
+      <div class="desktop" id="home-done-w"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">5</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day done today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="challenge done"><span class="name">✓ Daily challenge</span><span class="sub">Done for today</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">8 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="keys3"><span>F</span><span>C</span><span>L</span></div>
+          <div class="btn outline wide import"><span class="key">I</span>Import words</div>
+        </div>
+      </div></div></div>
     </div>
   </div>
 </div>
 
+<!-- ============================================================ -->
 <div class="state">
-  <h2>4 · Empty sheet</h2>
-  <p>Import is now the primary fix for an empty vocabulary; opening the sheet stays as secondary.</p>
+  <h2>4 · First time: no challenge finished yet</h2>
+  <p>Streak 0. The six days before today are neutral (a small dot, no box): the learner had no challenge then, so they are not “missed”. A short message under the strip explains the streak. It is shown until the first finished challenge and never again.</p>
   <div class="frames">
     <div>
       <div class="frame-label">Mobile · 375</div>
-      <div class="phone"><div class="screen">
-        <div class="stage">
-          <div class="message">
-            <h3>No words yet</h3>
-            <p>Import a word list or add rows to your Google Sheet.</p>
-            <div class="menu">
-              <div class="btn solid">Import words</div>
-              <div class="btn outline">Open sheet</div>
+      <div class="phone" id="home-first-m"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">0</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day none"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day open today"><span class="mark"></span><span class="wd">W</span></div>
             </div>
           </div>
+          <div class="streak-msg">Finish the daily challenge every day to build a streak. Practice doesn't count.</div>
+          <div class="challenge solid"><span class="key">enter</span><span class="name">Daily challenge</span><span class="sub">10 words</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">87 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="keys3"><span>F</span><span>C</span><span>L</span></div>
+          <div class="btn outline wide import"><span class="key">I</span>Import words</div>
         </div>
-      </div></div>
+      </div></div></div>
+    </div>
+    <div>
+      <div class="frame-label">Web · 820</div>
+      <div class="desktop" id="home-first-w"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">0</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day none"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day open today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="streak-msg">Finish the daily challenge every day to build a streak. Practice doesn't count.</div>
+          <div class="challenge solid"><span class="key">enter</span><span class="name">Daily challenge</span><span class="sub">10 words</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">87 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="keys3"><span>F</span><span>C</span><span>L</span></div>
+          <div class="btn outline wide import"><span class="key">I</span>Import words</div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>5 · Streak of 0 after a missed day · first week</h2>
+  <p>Left: the learner finished four days, then skipped two. The streak is 0 and the skipped days are thin muted outlines. There is no message: the streak was explained before the first finished challenge. Right: a learner who started on Monday. Days before the first challenge stay neutral, and the streak counts the two finished days.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375 · streak lost</div>
+      <div class="phone" id="home-lost-m"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">0</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day open today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="challenge solid"><span class="name">Daily challenge</span><span class="sub">10 words</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">23 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="btn outline wide import">Import words</div>
+        </div>
+      </div></div></div>
+    </div>
+    <div>
+      <div class="frame-label">Mobile · 375 · first week</div>
+      <div class="phone" id="home-first-week-m"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">2</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day none"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day open today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="challenge solid"><span class="name">Daily challenge</span><span class="sub">10 words</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">71 due · 87 words</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="btn outline wide import">Import words</div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>6 · Nothing due</h2>
+  <p>The challenge is offered as on any other day, so it stays the solid button; Listen no longer takes over. Only the status line changes, as before: it tells the learner that Cards and Choices would be reviewing ahead.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375</div>
+      <div class="phone" id="home-nothing-due-m"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">4</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day missed"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day open today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="challenge solid"><span class="name">Daily challenge</span><span class="sub">10 words</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">Nothing due · next 12 tomorrow</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn outline">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="btn outline wide import">Import words</div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>7 · Small vocabulary: Choices unavailable</h2>
+  <p>With 3 words the challenge is 3 words long and runs entirely as Cards. The button shows that number. Choices is disabled in the Practice row (hairline border, muted text) with its persistent caption under the row; on web the caption sits under the shortcut letters.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375</div>
+      <div class="phone" id="home-small-m"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">1</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day none"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day open today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="challenge solid"><span class="name">Daily challenge</span><span class="sub">3 words</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">Nothing due · next 3 tomorrow</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn disabled">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="btn-cap">Choices needs at least 4 words</div>
+          <div class="btn outline wide import">Import words</div>
+        </div>
+      </div></div></div>
+    </div>
+    <div>
+      <div class="frame-label">Web · 820</div>
+      <div class="desktop" id="home-small-w"><div class="screen"><div class="stage">
+        <div class="home">
+          <div class="title">IV Flash Cards</div>
+          <div class="streak">
+            <div class="num">1</div>
+            <div class="lbl">day streak</div>
+            <div class="strip">
+              <div class="day none"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">F</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">S</span></div>
+              <div class="day none"><span class="mark"></span><span class="wd">M</span></div>
+              <div class="day done"><span class="mark"></span><span class="wd">T</span></div>
+              <div class="day open today"><span class="mark"></span><span class="wd">W</span></div>
+            </div>
+          </div>
+          <div class="challenge solid"><span class="key">enter</span><span class="name">Daily challenge</span><span class="sub">3 words</span></div>
+          <div class="group-label">Practice</div>
+          <div class="status">Nothing due · next 3 tomorrow</div>
+          <div class="row3"><div class="btn outline">Cards</div><div class="btn disabled">Choices</div><div class="btn outline">Listen</div></div>
+          <div class="keys3"><span>F</span><span>C</span><span>L</span></div>
+          <div class="btn-cap">Choices needs at least 4 words</div>
+          <div class="btn outline wide import"><span class="key">I</span>Import words</div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>8 · Empty sheet (unchanged)</h2>
+  <p>No words, so no challenge: Home keeps the existing empty state. The streak block is not shown here.</p>
+  <div class="frames">
+    <div>
+      <div class="frame-label">Mobile · 375</div>
+      <div class="phone" id="home-empty-m"><div class="screen"><div class="stage">
+        <div class="message">
+          <h3>No words yet</h3>
+          <p>Import a word list or add rows to your Google Sheet.</p>
+          <div class="menu">
+            <div class="btn solid">Import words</div>
+            <div class="btn outline">Open sheet</div>
+          </div>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<div class="state">
+  <h2>9 · Day marks — close-up</h2>
+  <p>3× enlargement. Every state differs from the others in shape or weight, not only in tone: filled, thin outline, no box, heavy outline. Today is always the last mark, and its weekday letter is ink. Spec: “Day strip” in design/design-system.md.</p>
+  <div class="closeup" id="day-marks">
+    <div class="item">
+      <div class="zoom"><div class="day done"><span class="mark"></span><span class="wd">M</span></div></div>
+      <div class="cap">Done<br>solid ink</div>
+    </div>
+    <div class="item">
+      <div class="zoom"><div class="day missed"><span class="mark"></span><span class="wd">T</span></div></div>
+      <div class="cap">Missed<br>1px muted outline</div>
+    </div>
+    <div class="item">
+      <div class="zoom"><div class="day none"><span class="mark"></span><span class="wd">W</span></div></div>
+      <div class="cap">Neutral (before the first challenge)<br>4px muted dot, no box</div>
+    </div>
+    <div class="item">
+      <div class="zoom"><div class="day open today"><span class="mark"></span><span class="wd">T</span></div></div>
+      <div class="cap">Today, still open<br>2px ink outline, ink letter</div>
+    </div>
+    <div class="item">
+      <div class="zoom"><div class="day done today"><span class="mark"></span><span class="wd">T</span></div></div>
+      <div class="cap">Today, done<br>solid ink, ink letter</div>
     </div>
   </div>
 </div>
