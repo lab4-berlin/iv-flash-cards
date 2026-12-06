@@ -52,6 +52,8 @@ site/                 # everything deployed to GitHub Pages
     speech.js         # TTS wrapper with Spanish voice selection
     app.js            # wires everything: state machine for the review session
 tests/                # unit tests, run with `node --test`
+tools/browser-check/  # developer-run checks of the real page in Chrome,
+                      #   Google stubbed (ADR-0011); never deployed
 docs/
   architecture.md     # this file
   sheet-template.md   # sheet column spec + example rows (task of issue #1)
@@ -133,7 +135,10 @@ Full spec with example rows: `docs/sheet-template.md`.
 - **Testing strategy:** all logic (scheduler, row mapping, queue core,
   ladder math) lives in pure ES modules with no DOM or fetch dependencies and
   is covered by `node --test` unit tests (no test framework dependency).
-  `auth.js`/`sheets.js`/UI are thin adapters verified manually.
+  `auth.js`/`sheets.js`/UI are thin adapters. They are checked in a real
+  desktop Chrome driven by the scripts in `tools/browser-check/`, with only
+  the Google side stubbed, and by one pass of a person with a real account
+  before a change to screens, saving or audio reaches `main` (ADR-0011).
 - **CI/CD:** GitHub Actions — on every push: run tests; on push to `main`:
   deploy `site/` to GitHub Pages.
 - **Local dev:** any static server (`python3 -m http.server 8000`);
