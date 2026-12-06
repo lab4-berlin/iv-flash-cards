@@ -28,6 +28,7 @@ in `docs/adr/` for the reasoning behind each decision.
 | Scheduler | Pure JS module | Interval-ladder spaced repetition (ADR-0002) |
 | Persistence | Pure JS module + localStorage | Immediate row writes, pending queue (ADR-0003) |
 | Audio (fallback) | Web Speech API (`speechSynthesis`) | Spanish TTS when no stored clip exists (#5, #28) |
+| Review audio (V2) | One shared `<audio>` element + Web Speech fallback, coordinated by `reviewaudio.js` (ADR-0009) | Speaker taps and auto-play in Cards and Choices, one sound at a time (#28, #100) |
 | AI enrichment (V2) | Gemini API, user-supplied restricted key (ADR-0004) | Translation, example phrase, phrase translation (#27) |
 | Speech synthesis (V2) | Gemini TTS, 6-voice random pool (ADR-0004) | Natural clips: es word/phrase, en word/phrase translations (#27) |
 | Audio storage (V2) | Google Drive, `drive.file` scope (ADR-0005) | Stores clips; sheet references them by file ID (#27–#29) |
@@ -121,6 +122,12 @@ Full spec with example rows: `docs/sheet-template.md`.
   "Reconnect" button. Signing in is the only setup a new device needs.
 - **Error handling:** read failure at startup = blocking error screen with
   retry; write failures = non-blocking banner + pending queue.
+- **Where state lives:** what belongs to the user is in the sheet (words,
+  stats, the `Settings` tab — ADR-0008) and follows them to every device;
+  what belongs to this device/browser is in `localStorage` under the
+  `iv-flash-cards.` prefix: the pending-write queue (ADR-0003), the Gemini
+  key (ADR-0004) and the auto-play mute preference (ADR-0009). The OAuth
+  token and the discovered sheet/folder IDs are memory-only.
 - **Testing strategy:** all logic (scheduler, row mapping, queue core,
   ladder math) lives in pure ES modules with no DOM or fetch dependencies and
   is covered by `node --test` unit tests (no test framework dependency).
@@ -170,6 +177,87 @@ site/js/
 Blocks of ~10 minutes are stitched client-side from the Drive-stored PCM
 clips and played by one `<audio>` element; MediaSession supplies lock-screen
 and headphone controls. Platform limits are contractual, see ADR-0006.
+
+## V2: review audio — speaker taps, auto-play and mute (#28, #100, ADR-0009)
+
+```
+site/js/
+  clipplayer.js   # stored clips through ONE shared <audio> element (#71);
+                  #   gains prime() for the autoplay unlock
+  speech.js       # Web Speech fallback; gains cancel() and prime()
+  reviewaudio.js  # NEW coordinator: the only thing app.js talks to for
+                  #   review sound — tap / auto / stop / prime
+  mutepref.js     # NEW: per-device mute preference in localStorage
+```
+
+Listen mode (`player.js`) has its own `<audio>` element and is not part of
+this; review and listen never play at the same time (different screens).
+
+**One path, two triggers.** A sound is always "stored clip, else Web
+Speech, else nothing" (#28). `reviewaudio.js` runs that sequence for both
+triggers and is the single owner of what is audible in review:
+
+| | Speaker tap | Auto-play (#100) |
+|---|---|---|
+| Plays while muted | yes | no |
+| Neither clip nor voice | "no voice" caption | silent, no message |
+| Row has no phrase | — (no phrase speaker shown) | nothing starts |
+
+`app.js` only reports moments; it never calls `clipplayer.js` or
+`speech.js` playback directly:
+
+| Moment | Cards | Choices | Call |
+|---|---|---|---|
+| Word appears | `renderCard` | `renderChoice` | `auto("word", word)` |
+| Phrase appears | `reveal` (inside the fade callback) | `onPick` | `auto("phrase", word)` |
+| Card leaves | `onGrade` | `advanceChoice` | `stop()` — at the tap, before the fade |
+| Session leaves the screen | `✕` → Home, end of session | same | `stop()` |
+| Mute switched on | switch / `M` | same | `stop()` |
+| Session starts, mute switched off | Home buttons / shortcuts, switch / `M` | same | `prime()` — synchronously in the gesture |
+
+A card that returns after "Didn't know" is rendered again and therefore
+plays again; switching sound back on replays nothing (design).
+
+**Never overlapping, never queued.** `reviewaudio.js` keeps one generation
+token:
+
+- Every start and every `stop()` bumps it.
+- A start first silences both engines (pause the element, cancel speech),
+  then starts exactly one. Speech is always cancel-then-speak, so the
+  browser's utterance queue never holds more than one entry.
+- Every async continuation (clip fetched, clip refused → speech fallback)
+  compares its token before any side effect. A clip that arrives for a card
+  that has left is dropped; a fallback for a card that has left is not
+  spoken.
+- In-flight Drive fetches are not aborted: the result still belongs in the
+  clip cache (the card may return in this session).
+- `auto` that starts nothing (muted, or no phrase) also stops nothing: on
+  reveal of a phrase-less card the word finishes; nothing can overlap
+  because nothing new begins.
+
+**Autoplay unlock (ADR-0009).** `prime()` runs inside the gesture that
+starts a session, and inside the gesture that switches sound back on: a
+silent `play()` on the shared `<audio>` element plus one empty utterance.
+It is skipped while muted, so a muted session never interrupts other audio
+on the phone. A refused start is not an error — the card opens silently.
+
+**No noticeable delay.** Clips are warmed ahead of need through the
+existing clip cache: Home preloads the clips of the first card either
+session button would open (the head of the due queue, else of the
+review-ahead queue — both are deterministic), and every card render
+preloads the clips of the card on screen **and the next one in the queue**.
+
+**Mute preference.** `mutepref.js` reads `iv-flash-cards.autoplay-muted`
+synchronously at startup (`"1"` = muted, absent = sound on — the default
+for new and existing users) and writes it on every toggle; if storage is
+unavailable the toggle holds for the visit. It is deliberately not in the
+`Settings` tab: the issue requires per device, not synced.
+
+**Testing.** `reviewaudio.js` and `mutepref.js` take their dependencies
+(clip player, speech, storage) by injection and are covered by `node
+--test`, like `clipplayer.js`. The browser-policy side cannot be unit
+tested: it is verified by hand on the deployed build against the device
+list in ADR-0009.
 
 ## V3: per-user sheets, onboarding & multi-language (#62/#63/#65, ADR-0008)
 
