@@ -47,7 +47,7 @@ export function counterText(np) {
  *   word/line/controls; "empty"/"error" swap in a message instead.
  * - `glyph`: big-control icon — "pause" (two bars) only while playing;
  *   everything else shows the play triangle.
- * - `playDisabled`: loading disables the big control (hairline-inv fill).
+ * - `playDisabled`: loading disables the big control (hairline fill).
  * - `loadingLine`: "loading…" replaces the now-playing line.
  * - `pausedCaption`: muted "paused" caption above the controls.
  *

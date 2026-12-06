@@ -1,6 +1,6 @@
 // Listen screen controller — issue #41 (design/listening-mode.md).
 //
-// Owns the #state-listen section: the only inverted screen. app.js shows
+// Owns the #state-listen section: a fixed full-screen overlay. app.js shows
 // the section and calls `open()`, which starts the injected player (#40)
 // over the current vocabulary; the player decides eligibility, order and
 // looping (ADR-0006). Leaving always goes through `deps.onExit` /
@@ -130,7 +130,7 @@ export function initListenScreen({ player, getWords, onExit, onImport }) {
   els.errorRetry.addEventListener("click", () => void player.start(getWords()));
 
   // Into the guided key setup (issue #64). The guide overlays this screen
-  // (in the normal palette, by design), so Listen's global shortcuts are
+  // (same palette, like every screen), so Listen's global shortcuts are
   // handed off while it is open — Space/Esc belong to the paste field.
   // On return a re-render picks the right empty variant: with a key saved
   // the invitation yields to the regular import CTA, no reload.

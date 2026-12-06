@@ -3,10 +3,10 @@
 // Owns the #state-keysetup section: the one-screen guided flow that takes
 // a non-technical user from "no key" to a validated Gemini key, plus the
 // manage state (masked key, Replace, Remove) when a key is already saved.
-// The section is a self-contained fixed overlay in the normal palette —
-// it sits above whatever opened it (including the inverted listen screen,
-// which inversion never leaks into) and manages its own visibility, so
-// callers never go through app.js's state machine.
+// The section is a self-contained fixed overlay in the same palette as
+// every screen — it sits above whatever opened it (including the listen
+// screen) and manages its own visibility, so callers never go through
+// app.js's state machine.
 //
 // Entry contract (architecture note on #64): `openKeySetup({ onDone })`.
 // Import, Listen — and later onboarding (#76) — open the guide with it;
