@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mockups — Multiple-Choice Mode (issue #31)</title>
+<title>Mockups — Multiple-Choice Mode (issues #31, #100)</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   /* tokens per design/design-system.md */
@@ -69,31 +69,30 @@
 <style>
   /* ---------- #100: progress row with ✕ and the mute switch ----------
      Same component as in review.html. Colors are the design-system
-     tokens with literal fallbacks, so this block follows the palette
-     wherever --ink / --paper / --muted are defined. */
+     tokens defined in :root above. */
   .progress.row { display: flex; align-items: center; gap: 4px; padding: 8px 16px 0; }
   .desktop .progress.row { padding: 24px 0 0; }
   .progress-body { flex: 1; }
-  .close { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 20px; color: var(--ink, #000); cursor: pointer; }
+  .close { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 22px; color: var(--ink); cursor: pointer; }
 
   /* Mute switch: 36px box right-aligned in a 48px hit area, 20px glyph.
      Sound on = outline box, ink glyph. Muted (.off) = solid box, paper
      glyph with a slash. */
   .mute { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: flex-end; cursor: pointer; }
-  .mute .box { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--ink, #000); background: var(--paper, #FFF); }
-  .mute .box svg { width: 20px; height: 20px; fill: var(--ink, #000); }
-  .mute.off .box { background: var(--ink, #000); }
-  .mute.off .box svg { fill: var(--paper, #FFF); }
+  .mute .box { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--ink); background: var(--paper); }
+  .mute .box svg { width: 20px; height: 20px; fill: var(--ink); }
+  .mute.off .box { background: var(--ink); }
+  .mute.off .box svg { fill: var(--paper); }
   /* Shortcut caption, web only: 8px left of the box (it overlaps the
      empty part of the hit area). */
-  .mute-key { font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--muted, #666); margin: 0 -8px 0 8px; }
+  .mute-key { font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--muted); margin: 0 -8px 0 8px; }
   .phone .mute-key { display: none; }
 </style>
 </head>
 <body>
 
-<h1>Multiple-Choice Mode — Mockups (issue #31)</h1>
-<div class="gallery-sub">Entry point on Home · question · correct / wrong feedback · unavailable state · spec: design/multiple-choice.md</div>
+<h1>Multiple-Choice Mode — Mockups (issues #31, #100)</h1>
+<div class="gallery-sub">Entry point on Home · question · correct / wrong feedback · unavailable state · muted states (#100) · spec: design/multiple-choice.md</div>
 
 <!-- ============ ENTRY POINT ============ -->
 <div class="state">

@@ -43,7 +43,9 @@ What "dark" means in practice:
 - **`ink` fills are the only large white areas**: the solid button, the
   correct option, the play control, the banner. On black they attract far
   more attention than they did on white, which is the point — keep them to
-  one per screen region (principle 2).
+  one per screen region (principle 2). The one small `ink` fill is the mute
+  switch while muted (36px, see Components); it does not count against
+  that rule and may sit under the banner.
 - **Browser and system chrome is black too**: the status-bar/theme color,
   the PWA splash background, scrollbars, and autofill all follow the
   palette, so no white flashes on load or between screens.
@@ -136,12 +138,15 @@ speaker, which is never boxed.
 |-------|-----|-------|
 | Sound on (default) | `paper` fill, `1px solid ink` border | speaker with waves, `ink` |
 | Muted | solid `ink` fill | speaker with a slash, `paper` |
-| Keyboard focus (either) | border 2px instead of 1px | unchanged |
+| Keyboard focus, sound on | border 2px instead of 1px | unchanged |
+| Keyboard focus, muted | solid box plus a `1px solid ink` ring 2px outside it (`paper` shows between) | unchanged |
 
 The state changes instantly, with no animation. There is no disabled
 state. Muted is the solid state on purpose: it is remembered across
 sessions, and the solid box is what explains the silence next time. On
-web, a `muted` caption "M" sits 8px left of the box (the shortcut).
+black it is a small white square in the corner — bright enough to notice,
+far smaller than any button. On web, the letter "M" in the Caption style
+(14px, `muted`) sits 8px left of the box (the shortcut).
 
 Glyphs are single-path, 24-unit viewBox, fill only — "sound on" is the
 same drawing as the speaker icon button; "muted" is the same cone with a
