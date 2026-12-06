@@ -162,8 +162,9 @@ of the box, web only — the same convention as the 1 / 2 captions.
 **Accessibility.** A real `button`: label "Mute auto-play",
 `aria-pressed="true"` when muted. On web the hover tooltip spells the
 state out: "Auto-play on — click to mute (M)" / "Auto-play off — speaker
-buttons still play (M)". Keyboard focus: the box border goes from 1px to
-2px (the design system's focus rule).
+buttons still play (M)". Keyboard focus: with sound on, the box border
+goes from 1px to 2px (the design system's focus rule); while muted the box
+is already solid, so focus adds a 1px `ink` ring 2px outside it.
 
 ## Responsive behavior
 
