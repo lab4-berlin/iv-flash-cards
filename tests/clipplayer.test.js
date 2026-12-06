@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { createClipPlayer, cardClipIds } from "../site/js/clipplayer.js";
+import { clipDuration, parseWav } from "../site/js/stitcher.js";
 import { pcmToWav } from "../site/js/tts.js";
 
 // Fake clips use 1000 Hz like the stitcher/player tests; content is
@@ -47,6 +48,7 @@ function setup({ fail = () => false, defer = () => false } = {}) {
   const fetched = [];
   const revoked = [];
   const deferred = [];
+  const blobs = []; // what each object URL was created from, in order
   let urls = 0;
 
   const player = createClipPlayer({
@@ -57,11 +59,14 @@ function setup({ fail = () => false, defer = () => false } = {}) {
       return wavBlob();
     },
     audio,
-    createUrl: () => `blob:${++urls}`,
+    createUrl: (blob) => {
+      blobs.push(blob);
+      return `blob:${++urls}`;
+    },
     revokeUrl: (url) => revoked.push(url),
   });
 
-  return { player, audio, fetched, revoked, release: () => deferred.shift()() };
+  return { player, audio, fetched, revoked, blobs, release: () => deferred.shift()() };
 }
 
 // ------------------------------------------------------------- preload set
@@ -185,4 +190,82 @@ test("stop pauses playback and cancels a pending play", async () => {
   assert.equal(await pending, true); // cancelled, not a fallback
   assert.equal(t.audio.src, "");
   assert.equal(t.audio.plays, 0);
+});
+
+// ------------------------------------------- prime (autoplay unlock, #100)
+
+test("prime plays a few milliseconds of generated silence on the shared element", async () => {
+  const t = setup();
+  t.player.prime();
+  assert.equal(t.audio.src, "blob:1");
+  assert.equal(t.audio.plays, 1);
+  assert.deepEqual(t.fetched, []); // generated, not fetched
+
+  const { pcm, sampleRate } = parseWav(await t.blobs[0].arrayBuffer());
+  assert.ok(pcm.length > 0); // a real, playable clip
+  assert.ok(pcm.every((sample) => sample === 0)); // silence
+  assert.ok(clipDuration(pcm, sampleRate) <= 50); // a few milliseconds
+});
+
+test("prime swallows a refused play, rejected or thrown", async () => {
+  const t = setup();
+  t.audio.refusePlay = true; // play() rejects, as an autoplay refusal does
+  t.player.prime();
+  await settle(); // must not unhandled-reject
+
+  t.audio.play = () => {
+    throw new Error("NotSupportedError");
+  };
+  t.player.prime(); // must not throw
+});
+
+test("after prime the next play loads the real clip instead of replaying silence", async () => {
+  const t = setup();
+  t.player.prime();
+  t.audio.pause(); // the silence is over (or cut by the next start)
+
+  assert.equal(await t.player.play("w1"), true);
+  assert.deepEqual(t.fetched, ["w1"]);
+  assert.equal(t.audio.src, "blob:2"); // the clip, not the silence
+  assert.deepEqual(t.revoked, ["blob:1"]); // one live object URL at a time
+  assert.equal(t.audio.plays, 2);
+});
+
+test("prime forgets the loaded clip: replaying it sets the source again", async () => {
+  const t = setup();
+  await t.player.play("w1");
+  t.player.stop(); // the card left; nothing is playing
+
+  t.player.prime();
+  assert.equal(t.audio.src, "blob:2"); // silence replaced the clip
+  assert.deepEqual(t.revoked, ["blob:1"]);
+
+  assert.equal(await t.player.play("w1"), true);
+  assert.equal(t.audio.src, "blob:3"); // loaded again, not the silence
+  assert.deepEqual(t.fetched, ["w1"]); // from the cache, no refetch
+  assert.deepEqual(t.revoked, ["blob:1", "blob:2"]);
+});
+
+test("prime does not interrupt a playing clip", async () => {
+  const t = setup();
+  await t.player.play("w1");
+
+  t.player.prime();
+  assert.equal(t.audio.src, "blob:1"); // still the clip
+  assert.equal(t.audio.plays, 1); // no second play()
+  assert.equal(t.audio.pauses, 0);
+  assert.deepEqual(t.revoked, []);
+  assert.equal(t.blobs.length, 1); // no silence was even generated
+});
+
+test("prime does not cancel a play that is still fetching", async () => {
+  const t = setup({ defer: (id) => id === "slow" });
+  const pending = t.player.play("slow");
+  t.player.prime();
+  assert.equal(t.audio.src, "blob:1"); // the silence, for now
+
+  t.release();
+  assert.equal(await pending, true); // the clip still plays when it arrives
+  assert.equal(t.audio.src, "blob:2");
+  assert.equal(t.audio.plays, 2);
 });
