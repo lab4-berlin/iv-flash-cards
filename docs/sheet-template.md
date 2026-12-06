@@ -111,3 +111,43 @@ The app remembers each word by its **row number** during a review session
 - **Don't insert or delete rows while a review session is open** on any
   device. Finish (or close) the session first.
 - Editing the *contents* of cells in place is always safe.
+
+## The other worksheets
+
+The app adds two more tabs to the sheet by itself. You never need to create
+them.
+
+### `Settings`
+
+Two columns, `key` and `value`, one setting per row.
+
+| Key | Value | Notes |
+|-----|-------|-------|
+| `learning_language` | `es`, `fr`, `de`, `it`, `pt` or `en` | Set by the app in onboarding. See [The `language` column](#the-language-column). |
+| `daily_goal` | whole number, 1 or more | Size of the daily challenge. **Optional — add the row yourself to change it.** Missing, not a number, or below 1 means 10. |
+
+A new `daily_goal` applies to the next daily challenge you have not started
+yet. A challenge counts as started from its first correct answer. Days
+already in `Activity` keep the goal they were played with.
+
+### `Activity`
+
+One row per day on which you answered at least one word of the daily
+challenge correctly. The streak and the 7-day strip on Home are computed
+from these rows (ADR-0010).
+
+| Col | Header | Format | Notes |
+|-----|--------|--------|-------|
+| A | `date` | `YYYY-MM-DD` | The day, by the calendar of the device you played on |
+| B | `goal` | whole number | The size of that day's challenge |
+| C | `correct` | whole number | Words answered correctly that day |
+| D | `done` | `1` or empty | `1` once that day's challenge was finished |
+
+- **The app owns this tab.** A day without a row, or with an empty `done`,
+  is a day without a finished challenge.
+- A day counts for the streak when `done` is `1`. To repair a day by hand,
+  type `1` into its `done` cell (add the row if it is missing).
+- The same row rule as for words: **don't insert, delete or sort rows here
+  while the app is open** on any device.
+- If the same date appears twice (two devices started the day at the same
+  moment), the app reads the rows as one day. Nothing needs fixing.

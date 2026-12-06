@@ -24,7 +24,7 @@ in `docs/adr/` for the reasoning behind each decision.
 | Hosting | GitHub Pages (deployed from `site/` via GitHub Actions) | Serve the static app |
 | Frontend | Vanilla JS ES modules, no framework, no build step | Review UI, flow |
 | Auth | Google Identity Services token client | OAuth access token for the Sheets scope (ADR-0001) |
-| Data store | Google Sheets API v4 | One sheet per user in their own account, discovered at startup (ADR-0008); worksheets `Words` + `Settings` |
+| Data store | Google Sheets API v4 | One sheet per user in their own account, discovered at startup (ADR-0008); worksheets `Words` + `Settings` + `Activity` (ADR-0010) |
 | Scheduler | Pure JS module | Interval-ladder spaced repetition (ADR-0002) |
 | Persistence | Pure JS module + localStorage | Immediate row writes, pending queue (ADR-0003) |
 | Audio (fallback) | Web Speech API (`speechSynthesis`) | Spanish TTS when no stored clip exists (#5, #28) |
@@ -52,6 +52,8 @@ site/                 # everything deployed to GitHub Pages
     speech.js         # TTS wrapper with Spanish voice selection
     app.js            # wires everything: state machine for the review session
 tests/                # unit tests, run with `node --test`
+tools/browser-check/  # developer-run checks of the real page in Chrome,
+                      #   Google stubbed (ADR-0011); never deployed
 docs/
   architecture.md     # this file
   sheet-template.md   # sheet column spec + example rows (task of issue #1)
@@ -123,15 +125,20 @@ Full spec with example rows: `docs/sheet-template.md`.
 - **Error handling:** read failure at startup = blocking error screen with
   retry; write failures = non-blocking banner + pending queue.
 - **Where state lives:** what belongs to the user is in the sheet (words,
-  stats, the `Settings` tab — ADR-0008) and follows them to every device;
-  what belongs to this device/browser is in `localStorage` under the
-  `iv-flash-cards.` prefix: the pending-write queue (ADR-0003), the Gemini
-  key (ADR-0004) and the auto-play mute preference (ADR-0009). The OAuth
-  token and the discovered sheet/folder IDs are memory-only.
+  stats, the `Settings` tab — ADR-0008, the per-day `Activity` tab —
+  ADR-0010) and follows them to every device; what belongs to this
+  device/browser is in `localStorage` under the `iv-flash-cards.` prefix:
+  the pending-write queues for reviews (ADR-0003) and for days (ADR-0010),
+  the mirror of the last recorded day (ADR-0010), the Gemini key (ADR-0004)
+  and the auto-play mute preference (ADR-0009). The OAuth token and the
+  discovered sheet/folder IDs are memory-only.
 - **Testing strategy:** all logic (scheduler, row mapping, queue core,
   ladder math) lives in pure ES modules with no DOM or fetch dependencies and
   is covered by `node --test` unit tests (no test framework dependency).
-  `auth.js`/`sheets.js`/UI are thin adapters verified manually.
+  `auth.js`/`sheets.js`/UI are thin adapters. They are checked in a real
+  desktop Chrome driven by the scripts in `tools/browser-check/`, with only
+  the Google side stubbed, and by one pass of a person with a real account
+  before a change to screens, saving or audio reaches `main` (ADR-0011).
 - **CI/CD:** GitHub Actions — on every push: run tests; on push to `main`:
   deploy `site/` to GitHub Pages.
 - **Local dev:** any static server (`python3 -m http.server 8000`);
@@ -303,6 +310,126 @@ are English app-wide.
 (`Words!A2:P`, one batched write, old sheet only ever read) into an
 app-created sheet — mechanism and reasoning in ADR-0008, procedure in
 `docs/migration.md`.
+
+## V3: daily challenge and streak (#101, ADR-0010)
+
+A short daily session (10 words by default), a streak for finishing it and
+a 7-day strip on Home. Decisions and their reasons are in ADR-0010; this
+section is the module map and the contracts between the modules.
+
+```
+site/js/
+  activity.js       # NEW, pure: fold Activity rows into days, merge two
+                    #   versions of a day, streak, 7-day strip, today's
+                    #   status, daily_goal parsing
+  activitystore.js  # NEW: the days in memory + every Activity read/write
+                    #   (optimistic, serialized, pending queue, mirror)
+  dailyset.js       # NEW, pure: which words (groups, shares, top-up) and
+                    #   in which format (Card / Choices, "NEW WORD" tag)
+  challenge.js      # NEW, pure: one sitting — queue, count, "to repeat"
+  homeflow.js       # NEW, pure: texts of Home and the finish screen
+  streakblock.js    # NEW: DOM renderer of the streak block (Home + finish)
+  finishscreen.js   # NEW: the challenge finish screen
+  queue.js          # gains createPendingQueue; createWriteQueue wraps it
+  sheets.js         # gains the Activity tab in ensureTabs + row I/O
+  app.js            # Home, the per-word session format, wiring
+```
+
+### Data: the `Activity` worksheet and `daily_goal`
+
+| Col | Header | Notes |
+|---|---|---|
+| A | `date` | `YYYY-MM-DD`, device calendar day |
+| B | `goal` | size of that day's challenge, fixed at the first write |
+| C | `correct` | words answered correctly that day |
+| D | `done` | `1` once finished; never cleared by the app |
+
+One row per day, app-owned, written only on a correct answer of the
+challenge. A write that does not finish the day covers `A:C` and never
+touches `D`. `Settings!daily_goal` is read-only for the app; missing or
+invalid means 10. Today's goal is the row's `goal` once the row exists,
+else `min(daily_goal, words.length)`.
+
+A **day** in code is `{ date, goal, correct, done, rowIndex }` (`rowIndex`
+is `null` until the row is known). Whenever two versions of a day meet,
+`mergeDay` applies one rule: maximum of `correct`, `done` wins, the stored
+goal wins.
+
+### Pure logic (all covered by `node --test`)
+
+| Module | Function | Contract |
+|---|---|---|
+| `activity.js` | `parseGoal(raw)` | integer ≥ 1, else 10 |
+| | `foldRows(rows)` | `Activity!A2:D` values → `Map<date, day>`; duplicates merged, invalid rows skipped |
+| | `mergeDay(a, b)`, `mergeDays(map, days)` | the merge rule above |
+| | `streak(days, today)` | done days in a row ending today, or yesterday while today is open |
+| | `strip(days, today)` | 7 entries `{ date, weekday, state }`, state `done` / `missed` / `neutral` / `open` |
+| | `everFinished(days)` | drives the first-time message |
+| | `todayStatus(days, today, { dailyGoal, wordCount })` | `{ state, goal, correct }`, state `none` / `not-started` / `in-progress` / `done` |
+| `dailyset.js` | `isNew(word)`, `isOftenFailed(word)` | the group rules of ADR-0010 |
+| | `selectDailySet(words, today, size, random)` | up to `size` distinct words, shuffled |
+| | `wordFormat(word, { returning, choicesOk })` | `{ format: "cards" \| "choices", newTag }` |
+| `challenge.js` | `createChallenge({ goal, correct, draw })` | `current()`, `peek()`, `answer(knewIt)`, `counter()`, `finished()` |
+| | `counterText(counter)` | `"4 / 10"`, `"4 / 10 · 2 to repeat"` |
+
+`today` and `random` are always parameters; none of these modules reads the
+clock, the DOM or the network.
+
+### `activitystore.js`
+
+`createActivityStore({ sheet, createQueue, storage })`, dependencies
+injected (pattern of `queue.js`): `sheet` is `{ readRows, appendRow,
+updateRow }` over `sheets.js` with a fresh token; `createQueue(write)`
+returns a `createPendingQueue` instance keyed by date.
+
+| Method | Behaviour |
+|---|---|
+| `load()` | read + fold, merge the pending entries and the mirror on top, re-submit what the sheet is missing. Rejects on a read failure. |
+| `refresh()` | the same read merged into memory; never rejects, never lowers a value |
+| `days()` | the merged days, for `activity.js` |
+| `record({ date, goal, correct })` | merge into memory synchronously, mirror to `localStorage`, then write (append or update); a failure parks the entry in the queue |
+| `isPending(date)`, `pendingCount()`, `onStatusChange(cb)`, `flush()` | queue status for the banner and the not-saved line |
+
+Writes are serialized, and a write looks up its row when it runs. Nothing
+is written before the first `load()` of the visit.
+
+### Flow
+
+1. **Startup.** `ensureTabs` also ensures the `Activity` tab. `begin` keeps
+   `daily_goal` from the settings read. `loadAndBegin` reads the words and
+   `activity.load()` in parallel and shows Home only when both are there:
+   Home's first paint has the streak, the strip and today's state, with no
+   placeholder. A failed read is the existing error screen.
+2. **Home.** Rendered from memory: `todayStatus`, `streak`, `strip`,
+   `everFinished`. Rendering Home also draws the set for the places left
+   and warms the clips of its first word (ADR-0009 "no noticeable delay");
+   starting the challenge uses that draw if it is for the same day and
+   size. When Home comes to the front (`visibilitychange`, `pageshow`) it
+   re-renders at once if the day changed, then re-reads `Activity` and
+   `Settings` and re-renders if it is still the visible screen.
+3. **Challenge session.** `session = { kind: "challenge", day, challenge,
+   goal, … }`; Practice sessions are `kind: "practice"`. The format of the
+   word on screen is per-word state set at render time; every place that
+   read `session.mode` reads it instead. Per word: `wordFormat` picks the
+   renderer; the answer goes through the shared grading function (stats +
+   `G:L` write, as in Practice), then `challenge.answer(knewIt)`; a correct
+   answer calls `activity.record(...)`. The review-audio moments of
+   ADR-0009 are the same as in Practice. Challenge only: the counter is
+   `counterText`, answers are ignored for 300 ms after a word appears and
+   on key repeat, and the fade covers everything below the progress row.
+4. **Finish.** Before the finishing answer is recorded the session takes
+   `streakBefore = streak(days, session.day)`; the finish screen renders
+   the before state from it and the after state from memory, for
+   `session.day`. "Done" returns Home from memory, with no reload.
+5. **Banner.** Shown while either queue has entries. The finish screen's
+   extra line is shown while `activity.isPending(session.day)`.
+
+### What is deliberately not there
+
+- No stored word list, no stored streak, no stored "to repeat".
+- No second grading path: the challenge reuses Practice grading unchanged
+  (ADR-0002, ADR-0003).
+- No new Practice mode and no change to Practice behaviour.
 
 ## Out of scope for MVP (kept possible)
 
