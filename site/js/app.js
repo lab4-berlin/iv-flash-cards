@@ -45,6 +45,8 @@ import { initImportScreen } from "./importscreen.js";
 import { createPlayer } from "./player.js";
 import { initListenScreen } from "./listenscreen.js";
 import { createClipPlayer, cardClipIds } from "./clipplayer.js";
+import { createReviewAudio } from "./reviewaudio.js";
+import { createMutePref } from "./mutepref.js";
 import { nextStep } from "./onboardflow.js";
 import { initOnboardScreen } from "./onboardscreen.js";
 
@@ -73,6 +75,7 @@ const els = {
   btnRetry: $("btn-retry"),
   btnDone: $("btn-done"),
   btnClose: $("btn-close"),
+  btnMute: $("btn-mute"),
   linkSheet: $("link-sheet"),
   homeStatus: $("home-status"),
   btnCards: $("btn-cards"),
@@ -193,11 +196,17 @@ function showState(name) {
   }
 }
 
-/** 150ms opacity fade on card reveal/advance (the only animation). */
+/**
+ * 150ms opacity fade on card reveal/advance (the only animation). The
+ * update is dropped when the session it was scheduled for is gone by then
+ * (✕ during the fade): a card must not render — or auto-play (#100) —
+ * onto Home.
+ */
 function withFade(update) {
+  const scheduledFor = session;
   els.card.classList.add("fading");
   setTimeout(() => {
-    update();
+    if (session === scheduledFor) update();
     els.card.classList.remove("fading");
   }, FADE_MS);
 }
@@ -232,6 +241,7 @@ function renderCard() {
   els.card.classList.remove("choices", "answered");
   els.card.style.cursor = "pointer";
   renderProgress();
+  void reviewAudio.auto("word", word);
 }
 
 /** Render the current multiple-choice question (design/multiple-choice.md). */
@@ -260,11 +270,14 @@ function renderChoice() {
   els.options.hidden = false;
   els.btnNext.hidden = true;
   renderProgress();
+  void reviewAudio.auto("word", word);
 }
 
 function reveal() {
   if (!session || revealed) return;
   revealed = true;
+  const word = session.queue[0];
+  const gradedBefore = session.knew + session.didnt;
   withFade(() => {
     els.cardFront.hidden = true;
     els.cardBack.hidden = false;
@@ -272,6 +285,11 @@ function reveal() {
     els.grades.hidden = false;
     els.keys.hidden = false;
     els.card.style.cursor = "default";
+    // Graded during the fade (Space, then 1/2 right away): the card has
+    // already left, so its phrase must not start.
+    if (session.knew + session.didnt === gradedBefore) {
+      void reviewAudio.auto("phrase", word);
+    }
   });
 }
 
@@ -288,6 +306,7 @@ function showDone() {
   els.doneStats.textContent = `${reviewed} reviewed · ${session.knew} knew · ${session.didnt} didn't`;
   renderDoneWarn(writeQueue.pendingCount());
   session = null;
+  reviewAudio.stop();
   showState("state-done");
 }
 
@@ -317,8 +336,10 @@ function homeStatusText(dueCount, today) {
  */
 function showHome() {
   session = null;
+  reviewAudio.stop();
   const today = localToday();
-  const dueCount = buildQueue(words, today).length;
+  const dueQueue = buildQueue(words, today);
+  const dueCount = dueQueue.length;
   const nothingDue = dueCount === 0;
   const available = choicesAvailable(words);
 
@@ -332,6 +353,12 @@ function showHome() {
   els.btnChoices.disabled = !available;
   els.choicesCaption.hidden = available;
   showState("state-home");
+
+  // Warm the clips of the first card either session button would open, so
+  // its word starts as the card opens (#100): the head of the due queue,
+  // or of the review-ahead queue when nothing is due — as in startSession.
+  const firstCard = (nothingDue ? buildAheadQueue(words, today) : dueQueue)[0];
+  if (firstCard) clipPlayer.preload(cardClipIds(firstCard));
 }
 
 // --------------------------------------------------- word import (issue #37)
@@ -440,6 +467,10 @@ function startSession(mode) {
   if (queue.length === 0) queue = buildAheadQueue(words, today);
   if (queue.length === 0) return; // unreachable while Home requires words
 
+  // Autoplay unlock (ADR-0009): must run synchronously inside the tap or
+  // key press that got us here, before anything async.
+  reviewAudio.prime();
+
   session = { queue, today, knew: 0, didnt: 0, mode };
   if (mode === "choices") renderChoice();
   else renderCard();
@@ -481,6 +512,7 @@ function applyGrade(word, knewIt) {
 
 function onGrade(knewIt) {
   if (!session || !revealed) return;
+  reviewAudio.stop(); // the card leaves at the tap, before the fade
   applyGrade(session.queue[0], knewIt);
 
   if (session.queue.length === 0) {
@@ -524,10 +556,12 @@ function onPick(index) {
   els.btnNext.hidden = false;
 
   applyGrade(word, knewIt);
+  void reviewAudio.auto("phrase", word); // alongside the feedback, never awaited
 }
 
 function advanceChoice() {
   if (!session || !answered) return;
+  reviewAudio.stop(); // the card leaves at the tap, before the fade
   if (session.queue.length === 0) {
     showDone();
   } else {
@@ -704,12 +738,26 @@ async function start() {
 
 // --------------------------------------------------------------------- audio
 
-// Review speakers play stored natural clips through the clip player
-// (issue #71, part 1 of #28); Web Speech remains the fallback for rows
-// without clips and on fetch/play errors. Clips come from Drive through
-// the OAuth token, exactly like listen mode.
+// Review sound plays stored natural clips through the clip player (issue
+// #71, part 1 of #28); Web Speech remains the fallback for rows without
+// clips and on fetch/play errors. Clips come from Drive through the OAuth
+// token, exactly like listen mode.
 const clipPlayer = createClipPlayer({
   fetchClip: async (fileId) => fetchClip(await freshToken(), fileId),
+});
+
+// Auto-play mute, per device (#100, ADR-0009): read from localStorage once,
+// here at load, so the switch shows the stored state from the first frame.
+const mutePref = createMutePref();
+
+// The only owner of what is audible in review (#100): speaker taps and
+// auto-play both go through it. This file only reports moments — it never
+// starts or stops playback on clipPlayer / speech itself (it still warms
+// clips with clipPlayer.preload and reads voice availability).
+const reviewAudio = createReviewAudio({
+  clipPlayer,
+  speech,
+  isMuted: mutePref.isMuted,
 });
 
 // Which clip each speaker button plays: word speakers the target-language
@@ -740,10 +788,14 @@ function updateSpeakers() {
 }
 
 /** Per-render audio prep: speaker states follow the word's clips, and the
- * card's clips are warmed so the first tap is instant (#28 acceptance). */
+ * clips of the card on screen and of the next one in the queue are warmed,
+ * so taps are instant (#28 acceptance) and the next word starts as its
+ * card opens (#100). */
 function prepareAudio(word) {
   updateSpeakers();
   clipPlayer.preload(cardClipIds(word));
+  const next = session.queue[1];
+  if (next) clipPlayer.preload(cardClipIds(next));
 }
 
 /**
@@ -757,40 +809,54 @@ function shownWord() {
 }
 
 /**
- * A speaker tap: eats the event (never reveals/advances the card), plays
- * the stored clip when there is one, falls back to Web Speech on a missing
- * clip or fetch/play error, and shows the muted caption (#5) only when
- * both are absent (#71).
+ * A speaker tap: eats the event (never reveals/advances the card) and
+ * plays through reviewAudio — the stored clip when there is one, Web
+ * Speech on a missing clip or fetch/play error, muted or not. The "no
+ * voice" caption (#5) shows only when both are absent (#71).
  */
-async function onSpeakerTap(event, getText, clipField) {
+async function onSpeakerTap(event, kind) {
   event.stopPropagation();
   const word = shownWord();
   if (!word) return;
-  globalThis.speechSynthesis?.cancel(); // a clip must not play over speech
-  if (await clipPlayer.play(word[clipField])) return;
-  clipPlayer.stop(); // nor speech over a clip
-  if (!speech.isAvailable()) {
-    els.voiceCaption.hidden = false;
-    return;
-  }
-  speech.speak(getText(word));
+  if (!(await reviewAudio.tap(kind, word))) els.voiceCaption.hidden = false;
 }
 
-els.speakWordFront.addEventListener("click", (e) =>
-  onSpeakerTap(e, (w) => w.word, "audioWordEs"),
-);
-els.speakWordBack.addEventListener("click", (e) =>
-  onSpeakerTap(e, (w) => w.word, "audioWordEs"),
-);
-els.speakPhrase.addEventListener("click", (e) =>
-  onSpeakerTap(e, (w) => w.example, "audioPhraseEs"),
-);
-els.speakPhraseChoice.addEventListener("click", (e) =>
-  onSpeakerTap(e, (w) => w.example, "audioPhraseEs"),
-);
+els.speakWordFront.addEventListener("click", (e) => onSpeakerTap(e, "word"));
+els.speakWordBack.addEventListener("click", (e) => onSpeakerTap(e, "word"));
+els.speakPhrase.addEventListener("click", (e) => onSpeakerTap(e, "phrase"));
+els.speakPhraseChoice.addEventListener("click", (e) => onSpeakerTap(e, "phrase"));
 
 speech.onVoicesChanged(updateSpeakers);
 updateSpeakers();
+
+// ------------------------------------------- mute switch (issue #100, #102)
+
+/** Show the stored state on the switch: pressed = muted (the CSS draws
+ *  the solid box and the slashed glyph from aria-pressed), plus the hover
+ *  tooltip that spells the state out (design/flashcard-review.md). */
+function renderMute() {
+  const muted = mutePref.isMuted();
+  els.btnMute.setAttribute("aria-pressed", String(muted));
+  els.btnMute.title = muted
+    ? "Auto-play off \u2014 speaker buttons still play (M)"
+    : "Auto-play on \u2014 click to mute (M)";
+}
+
+/**
+ * The mute switch or the M key: takes effect at once. Muting stops
+ * whatever is playing; switching sound back on replays nothing (each audio
+ * plays once per appearance) but primes the engines inside this gesture,
+ * so the next appearance may start without one (ADR-0009).
+ */
+function toggleMute() {
+  const muted = !mutePref.isMuted();
+  mutePref.setMuted(muted);
+  if (muted) reviewAudio.stop();
+  else reviewAudio.prime();
+  renderMute();
+}
+
+renderMute(); // before the progress row is ever shown — no flash of "sound on"
 
 // --------------------------------------------------------------------- wiring
 
@@ -819,6 +885,14 @@ els.btnDone.addEventListener("click", () => loadAndBegin()); // refetch, lands H
 // Home navigation (issue #42). ✕ abandons the current card ungraded; words
 // already graded this session keep their (optimistically written) state.
 els.btnClose.addEventListener("click", () => showHome());
+els.btnMute.addEventListener("click", (event) => {
+  toggleMute();
+  // Chrome leaves keyboard focus on a button clicked with the mouse; the
+  // next Enter (Choices: advance) would then also press the switch and
+  // flip it back. A pointer click (detail > 0) gives the focus up again;
+  // a switch reached with Tab and pressed with Enter (detail 0) keeps it.
+  if (event.detail > 0) els.btnMute.blur();
+});
 els.btnCards.addEventListener("click", () => startSession("cards"));
 els.btnChoices.addEventListener("click", () => startChoices());
 els.btnListen.addEventListener("click", () => openListen());
@@ -856,6 +930,16 @@ document.addEventListener("keydown", (event) => {
   }
 
   if (!session) return;
+
+  // Any session, any state: M = mute / unmute auto-play (#100). One press,
+  // one toggle — a held key does not flip it back and forth.
+  if (event.key.toLowerCase() === "m") {
+    if (!event.repeat) toggleMute();
+    return;
+  }
+  // Enter on the keyboard-focused mute switch presses the switch (natively)
+  // — it must not advance the card as well (same rule as Home).
+  if (event.key === "Enter" && document.activeElement === els.btnMute) return;
 
   // Choices session: 1–4 pick an option, Space/Enter advance after answering.
   if (session.mode === "choices") {

@@ -103,6 +103,84 @@ button {
   width: 0;
 }
 
+/* ---- mute switch (issue #100, design-system.md "Mute switch") ---- */
+
+/* A 36px box right-aligned in a 48px hit area at the right end of the
+   progress row, so the box's right edge lines up with the card's. Always
+   boxed — a per-card speaker never is. The state comes from aria-pressed
+   and changes instantly, with no animation. */
+.mute {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* Sound on (default): outline box, speaker with waves in ink. */
+.mute .box {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+}
+
+.mute .box svg {
+  width: 20px;
+  height: 20px;
+  fill: var(--ink);
+}
+
+.mute .glyph-off {
+  display: none;
+}
+
+/* Muted: solid box, slashed speaker in paper. */
+.mute[aria-pressed="true"] .box {
+  background: var(--ink);
+}
+
+.mute[aria-pressed="true"] .box svg {
+  fill: var(--paper);
+}
+
+.mute[aria-pressed="true"] .glyph-on {
+  display: none;
+}
+
+.mute[aria-pressed="true"] .glyph-off {
+  display: block;
+}
+
+/* Keyboard focus is drawn on the box, not the hit area: the border goes
+   2px (design-system focus rule); the muted box is already solid, so it
+   gets a 1px ring 2px outside it instead. */
+.mute:focus-visible {
+  outline: none;
+}
+
+.mute:focus-visible .box {
+  border-width: 2px;
+}
+
+.mute[aria-pressed="true"]:focus-visible .box {
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Shortcut caption: web only (media query below). */
+.mute-key {
+  display: none;
+}
+
 /* ---- stage + card ---- */
 
 .stage {
@@ -1129,6 +1207,18 @@ button {
     width: 100%;
     margin: 0 auto;
     padding: 24px 0 0;
+  }
+
+  /* "M" in the Caption style, 8px left of the box: the row's 4px gap plus
+     this -8px margin overlap the 12px empty part of the hit area. */
+  .mute-key {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 -8px 0 8px;
   }
 
   .card {

@@ -74,6 +74,33 @@ export function speak(text) {
 }
 
 /**
+ * Cancel the current utterance and anything queued behind it. Safe without
+ * speech synthesis — never throws.
+ */
+export function cancel() {
+  try {
+    synth?.cancel();
+  } catch {
+    // nothing to cancel
+  }
+}
+
+/**
+ * Autoplay unlock (ADR-0009): call synchronously inside a user gesture.
+ * Speaks one empty utterance — on iOS, `speak()` outside a gesture is
+ * silently ignored until one has been called inside a gesture. Needs no
+ * voice; never throws.
+ */
+export function prime() {
+  if (!synth) return;
+  try {
+    synth.speak(new SpeechSynthesisUtterance(""));
+  } catch {
+    // a refusal is not an error
+  }
+}
+
+/**
  * Subscribe to availability changes (the async `voiceschanged` quirk).
  * `cb(available: boolean)` fires when the voice list updates.
  * Returns an unsubscribe function.

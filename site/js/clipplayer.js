@@ -14,8 +14,12 @@
 // fetches) is injected so the module is unit-testable under Node; app.js
 // wires the real ones.
 
-import { createClipCache } from "./stitcher.js";
+import { createClipCache, silence } from "./stitcher.js";
 import { pcmToWav } from "./tts.js";
+
+// Length of the generated silence `prime()` plays to unlock autoplay
+// (ADR-0009): a few milliseconds — enough to be a real, playable clip.
+const PRIME_MS = 10;
 
 /**
  * The clip IDs to warm when a card renders (#28 acceptance: the first tap
@@ -43,6 +47,7 @@ export function cardClipIds(word) {
  *   play: (fileId: string | null) => Promise<boolean>,
  *   preload: (fileIds: Array<string | null>) => void,
  *   stop: () => void,
+ *   prime: () => void,
  * }} `play` resolves true when the tap was handled with natural audio and
  *   false when the caller should fall back to Web Speech.
  */
@@ -119,5 +124,31 @@ export function createClipPlayer({
     audio.pause();
   }
 
-  return { play, preload, stop };
+  /**
+   * Autoplay unlock (ADR-0009): call synchronously inside a user gesture.
+   * Starts a few milliseconds of generated silence on the shared element,
+   * which lifts WebKit's per-element gesture requirement for the rest of
+   * the page's life — later clips may then start without a gesture. The
+   * play() promise is normally rejected (aborted by the next clip's load)
+   * and a refusal is not an error, so the rejection is swallowed.
+   *
+   * The silence takes the place of the loaded clip, so the next
+   * `play(fileId)` sets `src` again instead of replaying silence. Does
+   * nothing while a clip is playing — it must never cut audio off.
+   */
+  function prime() {
+    if (!audio.paused) return;
+    const bytes = new Uint8Array(silence(PRIME_MS).buffer);
+    const url = createUrl(new Blob([pcmToWav(bytes)], { type: "audio/wav" }));
+    if (current) revokeUrl(current.url); // one live object URL at a time
+    current = { fileId: null, url }; // no clip ID ever matches null
+    audio.src = url;
+    try {
+      audio.play()?.catch?.(() => {});
+    } catch {
+      // a refusal is not an error
+    }
+  }
+
+  return { play, preload, stop, prime };
 }
