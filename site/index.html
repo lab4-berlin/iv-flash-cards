@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#FFFFFF" />
+  <meta name="theme-color" content="#000000" />
   <title>IV Flash Cards</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -98,8 +98,8 @@
     </section>
 
     <!-- Listen screen (issue #41, design/listening-mode.md): hands-free
-         continuous playback. The only inverted screen (design-system.md);
-         fixed overlay, driven by js/listenscreen.js -->
+         continuous playback. A fixed overlay in the app's one palette
+         (design-system.md), driven by js/listenscreen.js -->
     <section id="state-listen" class="listen" hidden>
       <div class="listen-top">
         <button id="listen-close" class="close" type="button" aria-label="Back to home">&#10005;</button>
@@ -236,8 +236,8 @@
     </section>
 
     <!-- Key setup (issue #64, design/key-setup.md): the one-screen guided
-         flow + manage state. A self-contained overlay in the normal
-         palette (even over Listen), driven by js/keysetup.js via
+         flow + manage state. A self-contained overlay in the same
+         palette as every screen, driven by js/keysetup.js via
          openKeySetup({ onDone }) — never through app.js's state machine. -->
     <section id="state-keysetup" class="keysetup" hidden>
       <div class="ks-inner">

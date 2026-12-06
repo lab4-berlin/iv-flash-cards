@@ -1,16 +1,15 @@
 /* Styles per design/design-system.md and design/mockups/review.html.
-   Monochrome only: ink / paper / muted / hairline. No radii, no shadows. */
+   Monochrome only: ink / paper / muted / hairline. No radii, no shadows.
+   One palette, every screen: white on black, no light variant. */
 
 :root {
-  --ink: #000000;
-  --paper: #ffffff;
-  --muted: #666666;
-  --hairline: #dddddd;
-  /* Inverted mode — the listen screen only (design-system.md) */
-  --ink-inv: #ffffff;
-  --paper-inv: #000000;
-  --muted-inv: #999999;
-  --hairline-inv: #333333;
+  --ink: #ffffff;
+  --paper: #000000;
+  --muted: #999999;
+  --hairline: #333333;
+  /* Browser chrome follows the palette too: scrollbars, autofill and
+     form-control defaults render dark (design-system.md). */
+  color-scheme: dark;
 }
 
 * {
@@ -49,7 +48,7 @@ button {
   background: var(--ink);
   color: var(--paper);
   text-align: center;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -79,13 +78,13 @@ button {
   background: none;
   border: none;
   padding: 0;
-  font-size: 20px;
+  font-size: 22px;
   color: var(--ink);
   cursor: pointer;
 }
 
 .progress-body .count {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -110,7 +109,14 @@ button {
   flex: 1;
   display: flex;
   flex-direction: column;
+  /* Bigger type never clips (design-system): content taller than the stage
+     scrolls from its first element to its last. Plain `center` overflows
+     equally above and below, and the part above can't be scrolled to;
+     `safe` falls back to start alignment whenever the content doesn't fit.
+     The first declaration is the fallback for engines without `safe`. */
   justify-content: center;
+  justify-content: safe center;
+  overflow-y: auto;
   align-items: center;
   padding: 16px;
   gap: 16px; /* spaces card · options · Next in choices mode */
@@ -128,6 +134,10 @@ button {
   flex-direction: column;
   padding: 24px;
   min-height: 55vh;
+  /* A card taller than the stage scrolls with it. Without this the stage
+     squeezes the card down to its min-height and the content spills over
+     the border (in choices mode: onto the options below). */
+  flex-shrink: 0;
   cursor: pointer;
   transition: opacity 150ms ease;
 }
@@ -158,7 +168,7 @@ button {
 }
 
 .word {
-  font-size: 36px;
+  font-size: 40px;
   font-weight: 600;
   line-height: 1.2;
   display: flex;
@@ -168,7 +178,7 @@ button {
 }
 
 .word-small {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 600;
   line-height: 1.2;
   display: flex;
@@ -176,8 +186,18 @@ button {
   gap: 8px;
 }
 
+/* The word never leaves the card (design-system): an entry wraps at its
+   spaces first, and a single word too long for the line breaks onto the
+   next. min-width: 0 lets the span shrink below its longest word, so the
+   text wraps inside the card instead of pushing the speaker out. */
+#word-front,
+#word-back {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .hint {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -197,12 +217,12 @@ button {
 }
 
 .translation {
-  font-size: 24px;
+  font-size: 28px;
   line-height: 1.3;
 }
 
 .phrase {
-  font-size: 17px;
+  font-size: 19px;
   font-style: italic;
   line-height: 1.5;
   display: flex;
@@ -237,7 +257,7 @@ button {
 /* Option button (design-system.md): outline, standard button metrics. */
 .opt {
   min-height: 48px;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
   font-family: inherit;
   display: flex;
@@ -261,7 +281,7 @@ button {
   display: none;
   position: absolute;
   left: 16px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--muted);
 }
@@ -349,7 +369,7 @@ button {
 .btn {
   flex: 1;
   min-height: 48px;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -399,7 +419,7 @@ button {
 /* Persistent caption directly under a menu button ("Choices needs at
    least 4 words") — pulls into the 12px menu gap to sit close. */
 .btn-cap {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   letter-spacing: 0.02em;
   margin-top: -4px;
@@ -419,7 +439,7 @@ button {
 
 /* "STEP 1 OF 2" caption above the heading (mockup metrics). */
 .step-cap {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -450,7 +470,7 @@ button {
 }
 
 .imp-title {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -471,12 +491,12 @@ button {
 }
 
 .imp-body h3 {
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 600;
 }
 
 .imp-copy {
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -486,17 +506,24 @@ button {
 }
 
 .imp-center {
+  /* Same as .stage: `safe` keeps the top reachable when the content is
+     taller than the body; the first declaration is the fallback. */
   justify-content: center;
+  justify-content: safe center;
   align-items: center;
   text-align: center;
 }
 
-/* Text area (design-system): ink border, focus = 2px, no glow. */
+/* Text area (design-system): paper field, ink border, focus = 2px, no
+   glow. The background is explicit — a form field must never fall back to
+   the browser's default surface. */
 #imp-text {
   font-family: inherit;
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.5;
   color: var(--ink);
+  background: var(--paper);
+  caret-color: var(--ink);
   border: 1px solid var(--ink);
   border-radius: 0;
   padding: 16px;
@@ -518,8 +545,10 @@ button {
 
 .key-input {
   font-family: inherit;
-  font-size: 16px;
+  font-size: 18px;
   color: var(--ink);
+  background: var(--paper);
+  caret-color: var(--ink);
   border: 1px solid var(--ink);
   border-radius: 0;
   padding: 16px;
@@ -528,6 +557,16 @@ button {
 
 .key-input::placeholder {
   color: var(--muted);
+}
+
+/* Autofill follows the palette (design-system). The browser paints its own
+   tinted fill with !important, so `background` can't win; an inset spread
+   in paper covers it instead. It is a flat fill, not a shadow. */
+#imp-text:autofill,
+.key-input:autofill {
+  box-shadow: 0 0 0 1000px var(--paper) inset;
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
 }
 
 .under-row {
@@ -543,7 +582,7 @@ button {
 }
 
 .count-cap {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -581,7 +620,7 @@ button {
   background: none;
   border: none;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
   letter-spacing: 0.08em;
   color: var(--muted);
   text-decoration: underline;
@@ -592,7 +631,7 @@ button {
 }
 
 .cap {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   letter-spacing: 0.02em;
 }
@@ -604,7 +643,7 @@ button {
 
 /* Step 2: the standard progress component, inside the content column. */
 .imp-progress-bar .count {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -613,7 +652,7 @@ button {
 }
 
 .note {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   letter-spacing: 0.02em;
 }
@@ -634,7 +673,7 @@ button {
 }
 
 .imp-row .w {
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .imp-row.pending .w {
@@ -649,7 +688,7 @@ button {
 }
 
 .glyph {
-  font-size: 16px;
+  font-size: 18px;
   color: var(--ink);
 }
 
@@ -659,12 +698,12 @@ button {
 
 /* Step 3: results. */
 .headline {
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 600;
 }
 
 .sub {
-  font-size: 16px;
+  font-size: 18px;
   color: var(--muted);
 }
 
@@ -681,12 +720,12 @@ button {
 }
 
 .res-top .w {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
 }
 
 .res-top .t {
-  font-size: 16px;
+  font-size: 18px;
   color: var(--muted);
 }
 
@@ -695,12 +734,12 @@ button {
   align-items: center;
   gap: 8px;
   margin-top: 6px;
-  font-size: 15px;
+  font-size: 16px;
   font-style: italic;
 }
 
 .group-cap {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -723,16 +762,16 @@ button {
 
 /* ---- listen screen (issue #41, design/listening-mode.md) ---- */
 
-/* The only inverted screen. A fixed overlay: pure black everywhere,
-   regardless of the layout underneath. */
+/* A fixed overlay that covers the layout underneath. Same palette as
+   every other screen — this is where white on black started. */
 .listen {
   position: fixed;
   inset: 0;
   z-index: 10;
   display: flex;
   flex-direction: column;
-  background: var(--paper-inv);
-  color: var(--ink-inv);
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .listen-top {
@@ -743,14 +782,14 @@ button {
 }
 
 .listen .close {
-  color: var(--ink-inv);
+  color: var(--ink);
 }
 
 .listen-counter {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.08em;
-  color: var(--muted-inv);
+  color: var(--muted);
 }
 
 .listen-center {
@@ -779,7 +818,7 @@ button {
 }
 
 /* Phrase variant: smaller and wrapping, but still clearly larger than the
-   20px translation line and readable at arm's length. */
+   22px translation line and readable at arm's length. */
 .listen-word.is-phrase {
   font-size: 28px;
   line-height: 1.4;
@@ -790,18 +829,18 @@ button {
    during the recall pauses. min-height keeps the layout from shifting when
    it is hidden (driver-safety checklist). */
 .listen-line {
-  font-size: 20px;
+  font-size: 22px;
   line-height: 1.5;
-  color: var(--muted-inv);
-  min-height: 30px;
+  color: var(--muted);
+  min-height: 33px;
 }
 
 .listen-cap {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--muted-inv);
+  color: var(--muted);
 }
 
 /* Driver-safe controls: fixed positions, nothing under 48px. */
@@ -816,7 +855,7 @@ button {
 .ctl-main {
   width: 96px;
   height: 96px;
-  background: var(--ink-inv);
+  background: var(--ink);
   border: none;
   display: flex;
   align-items: center;
@@ -827,11 +866,11 @@ button {
 .ctl-main svg {
   width: 36px;
   height: 36px;
-  fill: var(--paper-inv);
+  fill: var(--paper);
 }
 
 .ctl-main:disabled {
-  background: var(--hairline-inv);
+  background: var(--hairline);
   cursor: default;
 }
 
@@ -839,7 +878,7 @@ button {
   width: 72px;
   height: 72px;
   background: none;
-  border: 1px solid var(--ink-inv);
+  border: 1px solid var(--ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -849,10 +888,10 @@ button {
 .ctl-next svg {
   width: 28px;
   height: 28px;
-  fill: var(--ink-inv);
+  fill: var(--ink);
 }
 
-/* Empty / error message states (inverted mirror of .message) */
+/* Empty / error message states (the listen overlay's mirror of .message) */
 .listen-message {
   max-width: 320px;
   display: flex;
@@ -862,14 +901,14 @@ button {
 }
 
 .listen-message h3 {
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 600;
 }
 
 .listen-message p {
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.5;
-  color: var(--muted-inv);
+  color: var(--muted);
 }
 
 .btn.inv {
@@ -878,16 +917,16 @@ button {
   padding: 0 24px;
   margin-top: 12px;
   background: none;
-  border: 1px solid var(--ink-inv);
-  color: var(--ink-inv);
+  border: 1px solid var(--ink);
+  color: var(--ink);
 }
 
 /* ---- key setup (issue #64, design/key-setup.md) ---- */
 
-/* A self-contained overlay like .listen, but always the normal palette —
-   inversion never applies to a borrowed screen (design-system rule). Sits
-   above the listen overlay (z-index) and scrolls on short viewports: the
-   paste field and button close the reading order, which is the task order. */
+/* A self-contained overlay like .listen, in the same palette as whatever
+   opened it (design-system: one palette, every screen). Sits above the
+   listen overlay (z-index) and scrolls on short viewports: the paste field
+   and button close the reading order, which is the task order. */
 .keysetup {
   position: fixed;
   inset: 0;
@@ -927,7 +966,7 @@ button {
 }
 
 .ks-intro {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.45;
   color: var(--muted);
 }
@@ -945,14 +984,14 @@ button {
 }
 
 .ks-step .n {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
   width: 16px;
   flex: none;
 }
 
 .ks-step .t {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.4;
 }
 
@@ -966,7 +1005,7 @@ button {
 .ks-open {
   display: inline-flex;
   min-height: 40px;
-  font-size: 14px;
+  font-size: 16px;
   padding: 0 20px;
   margin-top: 8px;
 }
@@ -987,12 +1026,12 @@ button {
 }
 
 .ks-lead {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
 }
 
 .ks-why {
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.45;
   color: var(--muted);
 }
@@ -1010,18 +1049,18 @@ button {
 }
 
 .ks-manage h3 {
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 600;
 }
 
 .ks-manage p {
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.5;
   color: var(--muted);
 }
 
 .ks-masked {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 600;
   letter-spacing: 0.08em;
   padding: 8px 0;
@@ -1047,18 +1086,18 @@ button {
 }
 
 .message h3 {
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 600;
 }
 
 .message p {
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.5;
   color: var(--muted);
 }
 
 .message .stats {
-  font-size: 16px;
+  font-size: 18px;
   color: var(--ink);
 }
 
@@ -1067,7 +1106,7 @@ button {
 }
 
 .warn {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1075,7 +1114,7 @@ button {
 }
 
 .caption-under {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   text-align: center;
   padding-bottom: 16px;
@@ -1111,15 +1150,15 @@ button {
   }
 
   .word {
-    font-size: 48px;
+    font-size: 56px;
   }
 
   .translation {
-    font-size: 30px;
+    font-size: 34px;
   }
 
   .phrase {
-    font-size: 19px;
+    font-size: 21px;
   }
 
   .message {
@@ -1141,7 +1180,7 @@ button {
 
   .home-keys {
     display: block;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--muted);
     letter-spacing: 0.08em;
@@ -1175,7 +1214,7 @@ button {
   .keys span {
     flex: 1;
     text-align: center;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
     letter-spacing: 0.08em;
   }
