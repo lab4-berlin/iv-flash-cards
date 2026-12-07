@@ -195,8 +195,8 @@ The one piece of motion #101 adds:
 ### Keyboard (web)
 
 `Enter` or `Space` — Done. `F` / `C` / `L` — Cards / Choices / Listen, the
-same letters as on Home. Printed like on Home: "enter" inside Done's left
-edge, the letters under the row.
+same letters as on Home. Printed like on Home, in the Caption style (upper
+case): "ENTER" inside Done's left edge, the letters under the row.
 
 ## Saving and warnings
 

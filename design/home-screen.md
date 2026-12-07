@@ -175,11 +175,12 @@ next time it comes to the front.
 `C`, `L` and `I` are unchanged. `Enter` used to start Cards; Cards gets its
 own letter now, and `C` already means Choices.
 
-Shortcuts are printed on web only, in the Caption style: "enter" and "I"
-inside the left edge of their buttons (`paper` on the solid button, `muted`
-on the outline one), and "F", "C", "L" in a row 8px under the three Practice
-buttons. The Choices caption, when shown, goes under that row. The done panel
-prints no shortcut.
+Shortcuts are printed on web only, in the Caption style, which is upper
+case: "ENTER" and "I" inside the left edge of their buttons (`paper` on the
+solid button, `muted` on the outline one), and "F", "C", "L" in a row 8px
+under the three Practice buttons. The key name is printed in capitals like
+the letters (`design-system.md`, Keyboard). The Choices caption, when shown,
+goes under that row. The done panel prints no shortcut.
 
 ## Accessibility
 

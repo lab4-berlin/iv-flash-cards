@@ -76,7 +76,7 @@ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, A
 | Phrase       | 19px / 1.5  | 21px / 1.5   | 400 italic | Example phrase          |
 | Body         | 18px / 1.5  | 18px / 1.5   | 400    | Messages, empty states, list rows, text fields |
 | Small        | 16px / 1.45 | 16px / 1.45  | 400    | Dense instructional copy: key-setup intro, steps and verdict explanations, phrases in import results, the first-time streak message |
-| Caption      | 14px / 1.4  | 14px / 1.4   | 500, uppercase, 0.08em tracking | Progress counter, hints, banner, screen titles, group labels ("PRACTICE"), the "NEW WORD" tag, shortcut letters |
+| Caption      | 14px / 1.4  | 14px / 1.4   | 500, uppercase, 0.08em tracking | Progress counter, hints, banner, screen titles, group labels ("PRACTICE"), the "NEW WORD" tag, printed shortcuts (letters and key names: "F", "ENTER") |
 | Note         | 14px / 1.4  | 14px / 1.4   | 400, sentence case, 0.02em tracking | Captions under buttons, import notes, "no voice" line, second line of the challenge button, Home status line, weekday letters |
 | Button       | 18px        | 18px         | 600    | All buttons (the compact link-button in key setup: 16px) |
 
@@ -261,6 +261,15 @@ with the card.
 - Shortcut keys are printed in `muted` caption under the corresponding
   buttons on web only. A full-width button prints its key inside its left
   edge instead (`paper` on a solid button).
+- A printed shortcut is upper case, because the Caption style is. That
+  holds for a key that has a name as much as for a letter: "ENTER", like
+  "F" or "M", and "SPACE" in the card's hint ("PRESS SPACE TO REVEAL"). A
+  key name is never printed in lower case to tell it from a letter. The
+  mockups type it as "enter" and the style capitalizes it; what is printed
+  is what counts.
+- The grading captions "1 or ←" and "2 or →" stay as they are in
+  `mockups/review.html`: a digit and an arrow have no case, and "or" is not
+  a key.
 - Home and the challenge finish screen: `Enter` / `Space`, `F`, `C`, `L`,
   `I` — see `home-screen.md`.
 

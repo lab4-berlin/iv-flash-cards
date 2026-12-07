@@ -113,10 +113,12 @@
   .row3 { display: flex; gap: 12px; width: 100%; margin-top: 12px; }
   .row3 .btn { flex: 1; min-width: 0; }
   .btn-cap { font-size: 14px; line-height: 1.4; color: var(--muted); letter-spacing: .02em; margin-top: 8px; }
-  .btn .key { position: absolute; left: 16px; font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--muted); }
+  /* Shortcut captions of the finish screen, as on Home: Caption style, so
+     upper case. The key name is typed "enter" and prints "ENTER". */
+  .btn .key { position: absolute; left: 16px; font-size: 14px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .btn.solid .key { color: var(--paper); }
   .keys3 { display: flex; gap: 12px; width: 100%; margin-top: 8px; }
-  .keys3 span { flex: 1; text-align: center; font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; color: var(--muted); }
+  .keys3 span { flex: 1; text-align: center; font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .phone .btn .key, .phone .keys3 { display: none; }
   .arrow { align-self: center; font-size: 28px; color: #000; }
 </style>
