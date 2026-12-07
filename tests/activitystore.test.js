@@ -588,6 +588,104 @@ test("load: an unreadable mirror is ignored", async () => {
   }
 });
 
+// ------------------------------------------- the mirror's key (#108, §5)
+
+/** A store on `storage` whose mirror lives under `mirrorKey`. */
+function storeWithMirrorKey(storage, mirrorKey, rows = []) {
+  const sheet = fakeSheet(rows);
+  const queue = fakeQueue();
+  const store = createActivityStore({
+    sheet,
+    createQueue: queue.createQueue,
+    storage,
+    mirrorKey,
+  });
+  return { store, sheet, queue };
+}
+
+test("mirrorKey: record writes the mirror under it and not under MIRROR_KEY", async () => {
+  const storage = fakeStorage();
+  const key = `${MIRROR_KEY}.sheet-a`;
+  const { store } = storeWithMirrorKey(storage, key);
+  await store.load();
+
+  store.record({ date: TODAY, goal: 10, correct: 4 });
+
+  assert.deepEqual(JSON.parse(storage.getItem(key)), entry(TODAY, { correct: 4 }));
+  assert.equal(storage.getItem(MIRROR_KEY), null);
+});
+
+test("mirrorKey: load reads the mirror under it and ignores one under MIRROR_KEY", async () => {
+  const key = `${MIRROR_KEY}.sheet-a`;
+  const storage = fakeStorage({
+    [key]: JSON.stringify(entry(TODAY, { correct: 6 })),
+    [MIRROR_KEY]: JSON.stringify(entry(YESTERDAY, { correct: 10, done: true })),
+  });
+  const { store, sheet, queue } = storeWithMirrorKey(storage, key, [
+    [TODAY, "10", "3", ""],
+  ]);
+  await store.load();
+  await settle();
+
+  assert.deepEqual(store.days().get(TODAY), day(TODAY, { correct: 6, rowIndex: 2 }));
+  assert.equal(store.days().has(YESTERDAY), false);
+  assert.deepEqual(queue.submitted, [entry(TODAY, { correct: 6 })]);
+  assert.deepEqual(sheet.writes(), [["update", 2, [TODAY, 10, 6]]]);
+});
+
+test("mirrorKey: two stores with different keys on one storage do not see each other's mirror", async () => {
+  const storage = fakeStorage();
+  const keyA = `${MIRROR_KEY}.sheet-a`;
+  const keyB = `${MIRROR_KEY}.sheet-b`;
+
+  // The first person finishes today's challenge in this browser.
+  const first = storeWithMirrorKey(storage, keyA);
+  await first.store.load();
+  first.store.record({ date: TODAY, goal: 10, correct: 10 });
+  await settle();
+  const mirrorA = storage.getItem(keyA);
+  assert.deepEqual(JSON.parse(mirrorA), entry(TODAY, { correct: 10, done: true }));
+
+  // A second person, with another sheet, starts in the same browser.
+  const second = storeWithMirrorKey(storage, keyB);
+  await second.store.load();
+  await settle();
+  assert.equal(second.store.days().size, 0); // not the first person's day
+  assert.deepEqual(second.queue.submitted, []);
+  assert.deepEqual(second.sheet.writes(), []); // nothing reaches their sheet
+
+  // What the second person records stays out of the first one's mirror.
+  second.store.record({ date: TODAY, goal: 5, correct: 1 });
+  assert.deepEqual(
+    JSON.parse(storage.getItem(keyB)),
+    entry(TODAY, { goal: 5, correct: 1 }),
+  );
+  assert.equal(storage.getItem(keyA), mirrorA);
+
+  // And the first person still finds their own day at the next start.
+  const again = storeWithMirrorKey(storage, keyA);
+  await again.store.load();
+  assert.equal(again.store.days().get(TODAY).done, true);
+});
+
+test("mirrorKey: left out, the mirror is read and written under MIRROR_KEY", async () => {
+  const storage = fakeStorage({
+    [MIRROR_KEY]: JSON.stringify(entry(YESTERDAY, { correct: 2 })),
+  });
+  const sheet = fakeSheet();
+  const queue = fakeQueue();
+  const store = createActivityStore({ sheet, createQueue: queue.createQueue, storage });
+  await store.load();
+  await settle();
+  assert.deepEqual(queue.submitted, [entry(YESTERDAY, { correct: 2 })]); // read
+
+  store.record({ date: TODAY, goal: 10, correct: 1 });
+  assert.deepEqual(
+    JSON.parse(storage.getItem(MIRROR_KEY)), // written
+    entry(TODAY, { correct: 1 }),
+  );
+});
+
 test("load rejects when the read fails; the store stays not loaded", async () => {
   const { store, sheet, queue } = setup({ mirror: entry(TODAY, { correct: 2 }) });
   const failure = new TypeError("network down");

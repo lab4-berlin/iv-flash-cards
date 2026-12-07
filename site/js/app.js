@@ -6,7 +6,11 @@
 // States: loading → signin? → onboarding? → (empty | home) → reviewing →
 // done → home; Import (issue #37, importscreen.js) and Listen (issue #41,
 // listenscreen.js) are their own screens. Error screen on startup read
-// failure; sync banner driven by the queue.
+// failure; sync banner driven by the two pending queues.
+//
+// Home shows the streak and the Daily challenge (issue #101/#108,
+// ADR-0010): the day history lives in `activity` (activitystore.js), read
+// with the words at startup and again whenever Home comes to the front.
 //
 // Startup resolves the user's sheet by discovery (ADR-0008, #76): config.js
 // keeps only the OAuth client ID.
@@ -23,6 +27,9 @@ import {
   writeAudioRefs,
   writePhrase,
   writePhraseTranslation,
+  readActivityRows,
+  appendActivityRow,
+  updateActivityRow,
 } from "./sheets.js";
 import { readSettings, writeLearningLanguage } from "./settings.js";
 import { forLanguage } from "./model.js";
@@ -33,7 +40,18 @@ import {
   requeue,
   nextDue,
 } from "./scheduler.js";
-import { createWriteQueue } from "./queue.js";
+import { createWriteQueue, createPendingQueue } from "./queue.js";
+import {
+  DEFAULT_GOAL,
+  parseGoal,
+  todayStatus,
+  streak,
+  strip,
+  everFinished,
+} from "./activity.js";
+import { createActivityStore, PENDING_KEY, MIRROR_KEY } from "./activitystore.js";
+import { challengeButton } from "./homeflow.js";
+import { renderStreakBlock } from "./streakblock.js";
 import { choicesAvailable, buildQuestion } from "./distractors.js";
 import * as speech from "./speech.js";
 import * as apikey from "./apikey.js";
@@ -77,6 +95,14 @@ const els = {
   btnClose: $("btn-close"),
   btnMute: $("btn-mute"),
   linkSheet: $("link-sheet"),
+  homeStreak: $("home-streak"),
+  homeFirst: $("home-first"),
+  btnChallenge: $("btn-challenge"),
+  challengeLine1: $("challenge-line1"),
+  challengeLine2: $("challenge-line2"),
+  challengeDone: $("challenge-done"),
+  challengeDoneLine1: $("challenge-done-line1"),
+  challengeDoneLine2: $("challenge-done-line2"),
   homeStatus: $("home-status"),
   btnCards: $("btn-cards"),
   btnChoices: $("btn-choices"),
@@ -138,6 +164,46 @@ let question = null; // choices: { word, options, correctIndex }
 let answered = false; // choices: an option was picked
 let currentState = null; // the visible MESSAGE_STATES id, or "card"
 
+// ------------------------------------------------------------ access token
+
+// The one silent token request that is running, or null (bug #119).
+// auth.requestToken() replaces the token client's callback on every call,
+// so of two overlapping requests the first would never settle. Everything
+// that needs a token without a click therefore shares this one request:
+// freshToken() and the refreshAuth of both pending queues.
+let silentRequest = null;
+
+/** The silent token request that is already running, else a new one. */
+function silentToken() {
+  if (silentRequest === null) {
+    const request = auth.requestToken({ silent: true }).finally(() => {
+      if (silentRequest === request) silentRequest = null;
+    });
+    silentRequest = request;
+  }
+  return silentRequest;
+}
+
+/** A valid token: the one in memory, or a silently refreshed one when it
+ *  has run out (the OAuth token lives for an hour; an import run, an open
+ *  end screen or Home left overnight outlive it). Rejects when no token
+ *  can be had without a click. */
+async function freshToken() {
+  return auth.getToken() ?? silentToken();
+}
+
+/** The one silent re-auth attempt of a pending queue. It is called after
+ *  a 401, so it asks for a new token even when the one in memory still
+ *  looks valid. Resolves true when a fresh token is there. */
+async function refreshAuth() {
+  try {
+    await silentToken();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // ---------------------------------------------------------- write-back queue
 
 const writeQueue = createWriteQueue({
@@ -148,18 +214,70 @@ const writeQueue = createWriteQueue({
     }
     return writeStats(token, entry);
   },
-  refreshAuth: async () => {
-    try {
-      await auth.requestToken({ silent: true });
-      return true;
-    } catch {
-      return false;
-    }
-  },
+  refreshAuth,
 });
 
+// ------------------------------------------ day history (ADR-0010, #108)
+
+// The days of the daily challenge: memory + every `Activity` read and
+// write (activitystore.js). Created in `begin()`, once the spreadsheet is
+// known, because what it keeps on the device (the mirror and the pending
+// queue) belongs to one spreadsheet. One store per page load.
+let activity = null;
+let activitySheetId = null; // the spreadsheet `activity` was created for
+
+// `Settings!daily_goal` (ADR-0010 §3): set in `begin()`, read again
+// whenever Home comes to the front. The app never writes it.
+let dailyGoal = DEFAULT_GOAL;
+
+/** Create the day store of the spreadsheet `id` and hook up the banner. */
+function createActivity(id) {
+  activitySheetId = id;
+  activity = createActivityStore({
+    sheet: {
+      readRows: async () => readActivityRows(await freshToken()),
+      appendRow: async (values) => appendActivityRow(await freshToken(), values),
+      updateRow: async (rowIndex, values) =>
+        updateActivityRow(await freshToken(), rowIndex, values),
+    },
+    createQueue: (write) =>
+      createPendingQueue({
+        storageKey: `${PENDING_KEY}.${id}`,
+        keyOf: (e) => e.date,
+        isEntry: (e) => typeof e?.date === "string",
+        write,
+        refreshAuth,
+      }),
+    mirrorKey: `${MIRROR_KEY}.${id}`,
+  });
+  activity.onStatusChange(renderBanner);
+}
+
+/** Today's challenge for Home and the session: `{ state, goal, correct }`
+ *  (activity.js `todayStatus`). */
+function challengeStatus(today = localToday()) {
+  return todayStatus(activity.days(), today, {
+    dailyGoal,
+    wordCount: words.length,
+  });
+}
+
+// ---------------------------------------------------------------- sync banner
+
+/** Writes waiting in either pending queue: review stats and day history. */
+function pendingTotal() {
+  return writeQueue.pendingCount() + (activity?.pendingCount() ?? 0);
+}
+
+/** The sync banner is visible while either queue holds a write. */
+function renderBanner() {
+  els.banner.hidden = pendingTotal() === 0;
+}
+
+// Subscribed here, below `activity`: the callback fires at once. The
+// Practice end screen's "N unsaved reviews" line counts reviews only.
 writeQueue.onStatusChange(({ pendingCount }) => {
-  els.banner.hidden = pendingCount === 0;
+  renderBanner();
   renderDoneWarn(pendingCount);
 });
 
@@ -328,26 +446,52 @@ function homeStatusText(dueCount, today) {
 }
 
 /**
- * Render Home from the current (locally graded) word list: four equal
- * direct-action buttons (issue #69). In the nothing-due state Listen
- * becomes the solid button and Cards turns outline; labels and order
- * never change. Choices disables (with a persistent caption) while the
- * vocabulary can't fill a 4-option question.
+ * The Daily challenge control for a homeflow `challengeButton` view: the
+ * solid button with its second line and accessible name (start /
+ * continue), or — once today is done — the panel that takes its place.
+ * The panel is text, not a button, so it cannot be focused or activated.
+ */
+function renderChallenge(view) {
+  const done = view?.state === "done";
+  els.btnChallenge.hidden = !view || done;
+  els.challengeDone.hidden = !done;
+  if (!view) return;
+  if (done) {
+    els.challengeDoneLine1.textContent = view.line1;
+    els.challengeDoneLine2.textContent = view.line2;
+  } else {
+    els.challengeLine1.textContent = view.line1;
+    els.challengeLine2.textContent = view.line2;
+    els.btnChallenge.setAttribute("aria-label", view.name);
+  }
+}
+
+/**
+ * Render Home from memory — the (locally graded) word list and the days in
+ * `activity` — for the device's today (issue #108, design/home-screen.md):
+ * the streak block, the first-time message while no challenge was ever
+ * finished, the Daily challenge in its state, and the Practice group with
+ * its status line. No Practice button is ever solid; Choices disables
+ * (with a persistent caption) while the vocabulary can't fill a 4-option
+ * question. Reads nothing from the network.
  */
 function showHome() {
   session = null;
   reviewAudio.stop();
   const today = localToday();
+  const days = activity.days();
   const dueQueue = buildQueue(words, today);
-  const dueCount = dueQueue.length;
-  const nothingDue = dueCount === 0;
+  const nothingDue = dueQueue.length === 0;
   const available = choicesAvailable(words);
 
-  els.homeStatus.textContent = homeStatusText(dueCount, today);
-  els.btnCards.classList.toggle("solid", !nothingDue);
-  els.btnCards.classList.toggle("outline", nothingDue);
-  els.btnListen.classList.toggle("solid", nothingDue);
-  els.btnListen.classList.toggle("outline", !nothingDue);
+  renderStreakBlock(els.homeStreak, {
+    count: streak(days, today),
+    strip: strip(days, today),
+  });
+  els.homeFirst.hidden = everFinished(days);
+  renderChallenge(challengeButton(challengeStatus(today)));
+
+  els.homeStatus.textContent = homeStatusText(dueQueue.length, today);
   els.btnChoices.classList.toggle("outline", available);
   els.btnChoices.classList.toggle("disabled", !available);
   els.btnChoices.disabled = !available;
@@ -359,15 +503,59 @@ function showHome() {
   // or of the review-ahead queue when nothing is due — as in startSession.
   const firstCard = (nothingDue ? buildAheadQueue(words, today) : dueQueue)[0];
   if (firstCard) clipPlayer.preload(cardClipIds(firstCard));
+
+  prepareChallenge();
+}
+
+// The challenge session (#109) and its finish screen (#110) are tasks of
+// their own. These three names are the seam: each owner replaces the body.
+
+function prepareChallenge() {} // SEAM #109
+
+function startChallenge() {} // SEAM #109
+
+// SEAM #110
+function showFinish({ day, streakBefore }) {
+  showHome();
+}
+
+// ------------------------------------- Home shows today (ADR-0010 §7, #108)
+
+let homeRefreshing = false; // one re-read of the day at a time
+
+/**
+ * Home came to the front (`visibilitychange` to visible, `pageshow`). While
+ * Home is the visible screen:
+ * 1. Re-render at once — a day change needs no network.
+ * 2. Read `Activity` and `Settings` again, take `daily_goal`, and re-render
+ *    if Home is still the visible screen: a challenge finished on another
+ *    device, or a new goal, shows without a reload.
+ * A failed read — or no token to be had — is silent and changes nothing;
+ * the next time Home comes to the front tries again. Only `daily_goal` is
+ * taken from the settings: a language change still needs a reload.
+ */
+async function onHomeToFront() {
+  if (currentState !== "state-home") return;
+  showHome();
+  if (homeRefreshing) return;
+  homeRefreshing = true;
+  try {
+    const token = await freshToken(); // once, before the two reads (#119)
+    const [refreshed, settings] = await Promise.all([
+      activity.refresh(),
+      readSettings(token),
+    ]);
+    if (!refreshed) return;
+    dailyGoal = parseGoal(settings.daily_goal);
+    if (currentState === "state-home") showHome();
+  } catch {
+    // Home keeps what it shows.
+  } finally {
+    homeRefreshing = false;
+  }
 }
 
 // --------------------------------------------------- word import (issue #37)
-
-/** A valid token, silently refreshed when it expired mid-import (#36 runs
- *  can outlive the hour-long OAuth token). */
-async function freshToken() {
-  return auth.getToken() ?? auth.requestToken({ silent: true });
-}
 
 // The orchestrator (#36) with its real dependencies: Gemini text + TTS use
 // the user-supplied key (ADR-0004), rows and clips go through the OAuth
@@ -415,14 +603,15 @@ function openImport() {
     // Leaving import lands wherever makes sense with the (reloaded) words.
     onExit: () => (words.length === 0 ? showState("state-empty") : showHome()),
     // The import screen may borrow the sync banner for failed sheet appends
-    // (design/word-import.md); null restores the write-queue's own display.
+    // (design/word-import.md); null restores the pending queues' own
+    // display.
     setBanner: (text) => {
       if (text) {
         els.banner.textContent = text;
         els.banner.hidden = false;
       } else {
         els.banner.textContent = "Couldn't save progress \u2014 retrying";
-        els.banner.hidden = writeQueue.pendingCount() === 0;
+        renderBanner();
       }
     },
   });
@@ -596,23 +785,44 @@ function applySheetId(id) {
   els.linkSheet.href = sheetUrl;
 }
 
-/** Load the sheet and land on Home (or the empty/signin/error states). */
+/** The sign-in screen, saying why it is back. */
+function showSessionExpired() {
+  els.signinHint.textContent = "Your session expired — sign in again.";
+  showState("state-signin");
+}
+
+/**
+ * Load the sheet and land on Home (or the empty/signin/error states). The
+ * words and the day history are read in parallel and Home is shown only
+ * when both are there, so its first paint already has the streak, the
+ * strip and today's challenge (ADR-0010 "Flow").
+ */
 async function loadAndBegin() {
   showState("state-loading");
+
+  // One token for the reads, fetched silently when the one in memory has
+  // run out — "Done" on an end screen left open for an hour (bug #119).
+  let token;
   try {
-    const token = auth.getToken();
+    token = await freshToken();
+  } catch {
+    showSessionExpired(); // no token without a click: as for a 401
+    return;
+  }
+
+  try {
     if (!headerEnsured) {
       await ensureHeader(token);
       headerEnsured = true;
     }
+    const [loaded] = await Promise.all([loadWords(token), activity.load()]);
     // The language rule (#65), applied at the load boundary: every mode
     // downstream sees only active-language words (blank F counts as a
     // match); other-language rows wait untouched in the sheet.
-    words = forLanguage(await loadWords(token), learningLanguage);
+    words = forLanguage(loaded, learningLanguage);
   } catch (error) {
     if (error?.status === 401) {
-      els.signinHint.textContent = "Your session expired — sign in again.";
-      showState("state-signin");
+      showSessionExpired();
     } else {
       showState("state-error");
     }
@@ -660,7 +870,17 @@ async function begin() {
         onboard.showSettingUp();
       },
     });
+    // One day store per page load, and it belongs to one spreadsheet
+    // (#108): if this run resolved another one — another account signed
+    // in on the sign-in screen — the store in memory holds the other
+    // person's days. Start over instead of going on. The same ID again
+    // (Retry) keeps the store.
+    if (activity && activitySheetId !== id) {
+      location.reload();
+      return;
+    }
     applySheetId(id);
+    if (!activity) createActivity(id);
     await ensureTabs(token);
     headerEnsured = true; // ensureTabs starts with the Words header
     settings = await readSettings(token);
@@ -679,6 +899,9 @@ async function begin() {
   // The visit's active language (#65): every subsequent loadWords filters
   // to it; unset (mid-onboarding) falls back to "es" until the picker runs.
   setLearningLanguage(settings.learning_language);
+
+  // The size of a challenge that has not been started (ADR-0010 §3).
+  dailyGoal = parseGoal(settings.daily_goal);
 
   route(
     nextStep({
@@ -727,7 +950,7 @@ async function start() {
   }
   if (!auth.getToken()) {
     try {
-      await auth.requestToken({ silent: true });
+      await silentToken();
     } catch {
       showState("state-signin");
       return;
@@ -893,14 +1116,26 @@ els.btnMute.addEventListener("click", (event) => {
   // a switch reached with Tab and pressed with Enter (detail 0) keeps it.
   if (event.detail > 0) els.btnMute.blur();
 });
+els.btnChallenge.addEventListener("click", () => startChallenge());
 els.btnCards.addEventListener("click", () => startSession("cards"));
 els.btnChoices.addEventListener("click", () => startChoices());
 els.btnListen.addEventListener("click", () => openListen());
 els.btnImport.addEventListener("click", () => openImport());
 els.btnImportEmpty.addEventListener("click", () => openImport());
 
+// Home shows today (ADR-0010 §7): re-render and re-read the day whenever
+// Home comes to the front — the tab or the installed app is shown again,
+// or the page comes back from the back/forward cache.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void onHomeToFront();
+});
+window.addEventListener("pageshow", () => void onHomeToFront());
+
 els.btnSignin.addEventListener("click", async () => {
   try {
+    // The popup takes over the token client's callback, so a silent
+    // request it overlaps will never settle: don't hand it out again.
+    silentRequest = null;
     await auth.requestToken(); // interactive popup — needs the user gesture
     await begin(); // resolution + routing: a first sign-in starts onboarding
   } catch {
@@ -911,19 +1146,20 @@ els.btnSignin.addEventListener("click", async () => {
 document.addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
 
-  // Home: Enter/Space = the solid action (Cards by default, Listen when
-  // nothing is due), C = Choices, L = Listen, I = Import.
+  // Home: Enter/Space = the Daily challenge (start or continue; nothing
+  // once it is done), F = Cards, C = Choices, L = Listen, I = Import.
   if (currentState === "state-home") {
     if (event.key === "Enter" || event.key === " ") {
       // A focused button/link activates natively — don't double-fire.
       if (document.activeElement?.closest("button, a")) return;
       event.preventDefault(); // don't scroll
-      if (buildQueue(words, localToday()).length === 0) openListen();
-      else startSession("cards");
+      const { state } = challengeStatus();
+      if (state === "not-started" || state === "in-progress") startChallenge();
       return;
     }
     const key = event.key.toLowerCase();
-    if (key === "c") startChoices();
+    if (key === "f") startSession("cards");
+    else if (key === "c") startChoices();
     else if (key === "l") openListen();
     else if (key === "i") openImport();
     return;

@@ -22,6 +22,10 @@
 //     date. Called once, with the store's own `write`. An entry is
 //     `{ date, goal, correct, done }`.
 //   - storage: localStorage-compatible; may be missing or throw.
+//   - mirrorKey: the storage key of the mirror. What is kept on the device
+//     belongs to one spreadsheet, so app.js passes a key that carries the
+//     spreadsheet ID (as it does for the queue's key); a second account in
+//     the same browser then never gets the first one's last day (#108).
 
 import { foldRows, mergeDay, mergeDays } from "./activity.js";
 
@@ -64,6 +68,8 @@ function toEntry(day) {
  * @param {{readRows, appendRow, updateRow}} deps.sheet
  * @param {(write: (entry: object) => Promise<void>) => object} deps.createQueue
  * @param {{getItem, setItem} | null} [deps.storage]
+ * @param {string} [deps.mirrorKey] storage key of the mirror; default
+ *   {@link MIRROR_KEY}
  * @returns {{load, refresh, days, record, isPending, pendingCount,
  *   onStatusChange, flush}}
  */
@@ -71,6 +77,7 @@ export function createActivityStore({
   sheet,
   createQueue,
   storage = defaultStorage(),
+  mirrorKey = MIRROR_KEY,
 }) {
   // Day objects and the Map are replaced, never mutated: a Map or a day
   // handed out earlier stays as it was.
@@ -84,7 +91,7 @@ export function createActivityStore({
 
   function readMirror() {
     try {
-      return asDay(JSON.parse(storage.getItem(MIRROR_KEY)));
+      return asDay(JSON.parse(storage.getItem(mirrorKey)));
     } catch {
       return null; // missing, blocked or corrupt: there is no mirror
     }
@@ -92,7 +99,7 @@ export function createActivityStore({
 
   function writeMirror(entry) {
     try {
-      storage.setItem(MIRROR_KEY, JSON.stringify(entry));
+      storage.setItem(mirrorKey, JSON.stringify(entry));
     } catch {
       // Without the mirror only the write in flight is at risk (ADR-0003).
     }
