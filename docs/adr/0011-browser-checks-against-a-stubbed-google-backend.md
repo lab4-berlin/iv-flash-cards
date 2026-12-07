@@ -51,7 +51,8 @@ A small harness lives in `tools/browser-check/`, outside `site/`.
   side: `js/config.js`, the sign-in script, and the Drive and Sheets REST
   calls. The page, its modules, `localStorage`, the `<audio>` element and
   the browser's own policies are real. Nothing under `site/` is changed for
-  a check.
+  a check. Every request that does not go to the served `site/` is answered
+  by the stub, so a check never reaches the internet.
 - **The stubbed sheet** is one in-memory spreadsheet with the app's tabs
   (`Words`, `Settings`, `Activity`), answering the value reads, updates,
   appends and `addSheet` the app sends. It records every write, can be told
@@ -83,9 +84,19 @@ site.
 - UI tasks start from a working stub instead of writing one, and their
   checks can be read and repeated.
 - The stub has to follow the app's use of the Google APIs. A request the
-  stub does not know fails loudly (HTTP 500), so a missing case shows up as
-  a failed check, not as a silent pass.
+  stub does not know fails loudly (HTTP 500, and the check exits non-zero),
+  so a missing case shows up as a failed check, not as a silent pass. The
+  exit code is needed because the app swallows some failed requests.
 - The stub can be wrong about Google. The pass by a person is what covers
   that, and it is the only step that needs a human.
 - Nothing in `tools/` is deployed: the deploy job uploads `site/` only.
-- Developers need Google Chrome and Node installed, which they already do.
+- Developers need Google Chrome and Node 22 or newer installed, which they
+  already do. The harness was run on Node 22, 23 and 24 on macOS; it is not
+  run in CI, so no other system is covered.
+
+## Changes after acceptance
+
+- **2026-12-07:** three sentences made exact after the review of PR #117:
+  the stub answers every request that does not go to the served `site/`;
+  an unknown request also makes the check exit non-zero; Node 22 is the
+  minimum (#118).

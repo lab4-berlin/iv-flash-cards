@@ -80,6 +80,8 @@ keeps a finished day finished (see "Across devices").
 folded into one record per date, `{ date, goal, correct, done, rowIndex }`:
 
 - Rows without a valid date in `A` are skipped.
+- A fraction in `goal` or `correct` is rounded down, like `daily_goal`. The
+  app only writes whole numbers.
 - Several rows for one date are merged: `rowIndex` and `goal` come from the
   first row, `correct` is the maximum, `done` is true if any row says so or
   if `correct >= goal`.
@@ -187,13 +189,20 @@ read and write.
   ADR-0003 is reused: `queue.js` gains a generic `createPendingQueue`, and
   the review queue becomes a thin wrapper around it with unchanged
   behaviour. The activity queue has its own key,
-  `iv-flash-cards.pending-activity`, and is deduplicated per date.
+  `iv-flash-cards.pending-activity.<spreadsheet ID>`, and is deduplicated
+  per date.
 - **Stricter than ADR-0003 in one respect.** ADR-0003 accepts losing the one
   write that is in flight when the tab closes. Here that write can be the
   one that finishes the day, and closing the app right after finishing is
   the normal thing to do. So before each write is sent, the day is mirrored
-  to `localStorage` (`iv-flash-cards.activity-last`). The next start merges
-  the mirror with the sheet and writes it again if the sheet is behind.
+  to `localStorage` (`iv-flash-cards.activity-last.<spreadsheet ID>`). The
+  next start merges the mirror with the sheet and writes it again if the
+  sheet is behind.
+- **The queue and the mirror belong to one spreadsheet.** Both keys end
+  with the spreadsheet ID. The mirror is always on the device, not only
+  after a failed save, so without the ID a second person who signs in in
+  the same browser would get the first person's last day written into
+  their own sheet at every start.
 - The finish screen's "today is not saved yet" line is shown while the
   finished day is in the pending queue.
 - No `Activity` write is sent before the first read of a visit: the pending
@@ -252,3 +261,11 @@ or a reload.
   "99 / 99 · 99 TO REPEAT"; a larger goal wraps the progress row.
 - Tuning the set (shares, the often-failed numbers) is an edit to constants
   in one pure module.
+
+## Changes after acceptance
+
+- **2026-12-07, §6:** the pending queue and the mirror are kept per
+  spreadsheet; their keys end with the spreadsheet ID. Found in the review
+  of PR #116 and built in #108. Nothing was released with the old keys.
+- **2026-12-07, §1:** a fraction in `goal` or `correct` is rounded down.
+  Stated in PR #116.
