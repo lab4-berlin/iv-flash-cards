@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Developer-run browser checks: the real page in the system's Google Chrome, with the Google side stubbed (ADR-0011).",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "smoke": "node checks/smoke.mjs"

@@ -1,6 +1,7 @@
 // The harness checks itself (issue #113): what the stubbed Google side
 // answers, asked directly with `fetch` from the real page instead of through
-// the app; the clock; two devices; the audio log. Run it after a change to
+// the app; the two switches of a device (a refused token request, the
+// account); the clock; two devices; the audio log. Run it after a change to
 // harness.mjs.
 //
 //   node checks/selfcheck.mjs
@@ -14,11 +15,14 @@ import {
   launch,
   createSheet,
   openApp,
+  refuseToken,
+  useAccount,
   words,
   wordRow,
   clipLength,
   screen,
   until,
+  sleep,
   take,
   fmt,
   sounds,
@@ -65,6 +69,34 @@ function call(page, method, url, body, { token = "stub-token" } = {}) {
   );
 }
 const range = (a1) => `${SHEETS}/values/${encodeURIComponent(a1)}`;
+/** Drive discovery, as drive.js asks for it. */
+const list = (mime) => `${DRIVE}?${new URLSearchParams({ q: `mimeType='${mime}' and trashed=false`, fields: "files(id,createdTime)", orderBy: "createdTime" })}`;
+
+/**
+ * One token request from the page, on a token client of the check's own,
+ * used the way auth.js uses its client. Returns the callbacks that were
+ * called, in order, as `[name, argument]`.
+ */
+function tokenRequest(page) {
+  return page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const calls = [];
+        const client = google.accounts.oauth2.initTokenClient({ client_id: "selfcheck", scope: "", callback: () => {} });
+        client.callback = (response) => calls.push(["callback", response]);
+        client.error_callback = (error) => calls.push(["error_callback", error]);
+        client.requestAccessToken({ prompt: "" });
+        // The first call, then time for a second one that must not come.
+        const wait = () => (calls.length > 0 ? setTimeout(() => resolve(calls), 50) : setTimeout(wait, 10));
+        wait();
+      }),
+  );
+}
+const NO_TOKEN = [["error_callback", { type: "popup_failed_to_open" }]];
+const tokenOf = (account) => [["callback", { access_token: account.token, expires_in: 3600 }]];
+
+/** "Home comes to the front": the event the app listens to (as checks/home.mjs). */
+const toFront = (page) => page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
 
 // ------------------------------------------------------------------ fixtures
 
@@ -183,13 +215,14 @@ scenario("Sheets: addSheet");
   r = await add("Extra");
   check("adding a tab that exists is a 400", r.status === 400 && r.body.error.message.includes('"Extra" already exists'), JSON.stringify(r));
 
-  const fresh = createSheet({ activity: null });
-  const other = await open({ sheet: fresh });
-  r = await call(other.page, "GET", range("Activity!A1:D1"));
+  // A tab that is `null`, on a tab the app does not own: the app adds its
+  // own missing tabs at startup (`Activity` since #107), before a check
+  // can read them.
+  sheet.tabs.Notes = null;
+  r = await call(page, "GET", range("Notes!A1:D1"));
   const missing = r.status;
-  r = await call(other.page, "POST", `${SHEETS}:batchUpdate`, { requests: [{ addSheet: { properties: { title: "Activity" } } }] });
-  check("a tab given as null: read 400, then addSheet creates it", missing === 400 && r.status === 200 && same(fresh.tabs.Activity, []), `${missing}, ${r.status}`);
-  await other.context.close();
+  r = await add("Notes");
+  check("a tab that is null does not exist: read 400, then addSheet creates it", missing === 400 && r.status === 200 && same(sheet.tabs.Notes, []), `${missing}, ${r.status}`);
 }
 
 // --------------------------------------------------- failure switch, offline
@@ -228,6 +261,65 @@ scenario("Offline");
   check("back online, calls work again", back.status === 200, JSON.stringify(back));
 }
 
+scenario("Token requests refused");
+{
+  const TWO_HOURS = 2 * 60 * 60 * 1000; // a token lives for one
+  const account = createSheet();
+  const app = await open({ sheet: account, now: "2026-12-06T10:00:00", refuseToken: true });
+  const sent = () => account.requests.map((r) => `${r.method} ${r.target} ${r.status}`);
+  check("on from the start: the app ends on the sign-in screen", (await screen(app.page)) === "signin", await screen(app.page));
+  check("and has sent no call to Google", same(sent(), ["GET sign-in script 200"]), sent().join(", "));
+  let calls = await tokenRequest(app.page);
+  check('a token request gets error_callback({ type: "popup_failed_to_open" }) and no callback', same(calls, NO_TOKEN), JSON.stringify(calls));
+  const hint = await app.page.textContent("#signin-hint");
+  await app.page.click("#btn-signin");
+  await app.page.waitForFunction((before) => document.getElementById("signin-hint").textContent !== before, hint).catch(() => {});
+  check(
+    "the sign-in button gets no token either: the app says so and stays on the sign-in screen",
+    (await screen(app.page)) === "signin" && (await app.page.textContent("#signin-hint")) !== hint && account.requests.length === 1,
+    `${await screen(app.page)}, "${await app.page.textContent("#signin-hint")}", ${sent().join(", ")}`,
+  );
+
+  refuseToken(app.context, false);
+  calls = await tokenRequest(app.page);
+  check("switched off, a token request gets the token", same(calls, tokenOf(account)), JSON.stringify(calls));
+  await app.page.click("#btn-signin");
+  await app.page.waitForFunction(() => window.__screen() === "home").catch(() => {});
+  check("and the sign-in button leads to Home", (await screen(app.page)) === "home", await screen(app.page));
+
+  await app.context.clock.fastForward(TWO_HOURS);
+  refuseToken(app.context);
+  calls = await tokenRequest(app.page);
+  check("switched on while Home is open, two hours later: a token request fails", same(calls, NO_TOKEN), JSON.stringify(calls));
+  let from = account.requests.length;
+  await toFront(app.page); // the app's token has run out: it asks for a new one
+  await sleep(300);
+  check(
+    "the app gets none when Home comes to the front: it sends no call and stays on Home",
+    account.requests.length === from && (await screen(app.page)) === "home",
+    `${await screen(app.page)}, ${sent().slice(from).join(", ")}`,
+  );
+  refuseToken(app.context, false);
+  await toFront(app.page);
+  await until(() => account.requests.slice(from).some((r) => r.target === "Activity!A2:D"), { what: "Home to read the sheet" }).catch(() => {});
+  await sleep(200);
+  check(
+    "switched off again, the app gets one: Home reads the sheet and no call is a 401",
+    account.requests.length > from && account.requests.slice(from).every((r) => r.status === 200),
+    sent().slice(from).join(", ") || "no call",
+  );
+
+  const tab = await open({ context: app.context, refuseToken: true });
+  check("openApp on the same device sets the switch for it too: the new tab ends on the sign-in screen", (await screen(tab.page)) === "signin", await screen(tab.page));
+  calls = await tokenRequest(app.page);
+  check("and the first tab gets no token either", same(calls, NO_TOKEN), JSON.stringify(calls));
+  const second = await open({ sheet: account });
+  check("the switch belongs to the device: a second device on the same account reaches Home", (await screen(second.page)) === "home", await screen(second.page));
+  await second.context.close();
+  check("no page error", app.errors.length === 0, app.errors.join(" | "));
+  await app.context.close();
+}
+
 // ----------------------------------------------------------------- two devices
 
 scenario("Two devices on one sheet");
@@ -245,11 +337,143 @@ scenario("Two devices on one sheet");
   await second.context.close();
 }
 
+// ------------------------------------------------------------- two accounts
+
+scenario("Two accounts on one device");
+{
+  const anna = createSheet();
+  const ben = createSheet({ id: "sheet-ben", words: words("el pan", { word: "la sal", clips: { word: "ben-clip" } }) });
+  check("the default account is as before: spreadsheet stub-sheet, token stub-token", anna.id === "stub-sheet" && anna.token === "stub-token", `${anna.id}, ${anna.token}`);
+  check("createSheet({ id }) is an account with its own spreadsheet ID and its own token", ben.id === "sheet-ben" && ben.token === "stub-token-sheet-ben", `${ben.id}, ${ben.token}`);
+  let refused = false;
+  try {
+    createSheet({ id: "not/an:id" });
+  } catch {
+    refused = true;
+  }
+  check("an ID that cannot be a spreadsheet ID is refused", refused);
+
+  const app = await open({ sheet: anna });
+  const { page } = app;
+  await until(() => anna.clips.fetched.length >= 2, { what: "Home to warm the first card" }).catch(() => {});
+  const as = (account) => ({ token: account.token });
+  const on = (account, a1) => `https://sheets.googleapis.com/v4/spreadsheets/${account.id}/values/${encodeURIComponent(a1)}`;
+  const addTab = (account, title) => [`https://sheets.googleapis.com/v4/spreadsheets/${account.id}:batchUpdate`, { requests: [{ addSheet: { properties: { title } } }] }];
+  const lines = (account, from) => account.requests.slice(from).map((r) => `${r.method} ${r.target} ${r.status}`);
+  const SPREADSHEET = "application/vnd.google-apps.spreadsheet";
+  const FOLDER = "application/vnd.google-apps.folder";
+  const GRADE = { values: [[1, 1, 0, "2026-12-06", 1, "2026-12-07"]] };
+  const DAY = { values: [["2026-12-06", 10, 1, ""]] };
+
+  // ---- the switch
+  let calls = await tokenRequest(page);
+  check("a token request is for the account the device was opened with", same(calls, tokenOf(anna)), JSON.stringify(calls));
+  let r = await call(page, "GET", list(SPREADSHEET), undefined, as(ben));
+  check("the token of an account the device does not know is a 401", r.status === 401, JSON.stringify(r));
+  useAccount(app.context, ben);
+  calls = await tokenRequest(page);
+  check("after the switch, the next token request in the open page is for the other account", same(calls, tokenOf(ben)), JSON.stringify(calls));
+  useAccount(app.context, anna);
+  calls = await tokenRequest(page);
+  check("and switched back, for the first one again", same(calls, tokenOf(anna)), JSON.stringify(calls));
+
+  // ---- the stub answers by token
+  const ids = async (mime, account) => (await call(page, "GET", list(mime), undefined, as(account))).body?.files?.map((f) => f.id);
+  const found = [await ids(SPREADSHEET, anna), await ids(SPREADSHEET, ben)];
+  check("each account's token finds its own spreadsheet", same(found, [["stub-sheet"], ["sheet-ben"]]), JSON.stringify(found));
+  const folders = [await ids(FOLDER, anna), await ids(FOLDER, ben)];
+  check("and its own audio folder", same(folders, [["stub-folder"], ["stub-folder-sheet-ben"]]), JSON.stringify(folders));
+  r = await call(page, "GET", on(ben, "Words!A2:A"), undefined, as(ben));
+  check("an account reads its own spreadsheet", r.status === 200 && same(r.body.values, [["el pan"], ["la sal"]]), JSON.stringify(r));
+
+  const snapshot = JSON.stringify([anna.tabs, ben.tabs]);
+  const written = [anna.writes.length, ben.writes.length];
+  let from = [anna.requests.length, ben.requests.length];
+  const notFound = (answer) => answer.status === 404 && answer.body.error.message === "Requested entity was not found." && answer.body.error.status === "NOT_FOUND";
+  const read = await call(page, "GET", on(ben, "Words!A2:P"), undefined, as(anna));
+  check('a read with one account\'s token on the other account\'s spreadsheet is a 404, "Requested entity was not found."', notFound(read), JSON.stringify(read));
+  const put = await call(page, "PUT", `${on(ben, "Words!G2:L2")}?${RAW}`, GRADE, as(anna));
+  const append = await call(page, "POST", `${on(ben, "Activity!A2:D")}:append?${RAW}`, DAY, as(anna));
+  const add = await call(page, "POST", ...addTab(ben, "More"), as(anna));
+  check("so is a write: update, append and addSheet", [put, append, add].every(notFound), JSON.stringify([put, append, add]));
+  ben.failWrites(503);
+  const failing = await call(page, "PUT", `${on(ben, "Words!G2:L2")}?${RAW}`, GRADE, as(anna));
+  ben.failWrites(false);
+  check("also while that sheet's writes are set to fail", notFound(failing), JSON.stringify(failing));
+  const back = [await call(page, "GET", on(anna, "Words!A2:P"), undefined, as(ben)), await call(page, "PUT", `${on(anna, "Words!G2:L2")}?${RAW}`, GRADE, as(ben))];
+  check("the same the other way round", back.every(notFound), JSON.stringify(back));
+  check(
+    "none of them changes a cell, and none is listed as written or as refused by the failure switch",
+    JSON.stringify([anna.tabs, ben.tabs]) === snapshot && same([anna.writes.length, ben.writes.length], written) && anna.refused.length === 0 && ben.refused.length === 0,
+    JSON.stringify([anna.writes.slice(written[0]), ben.writes.slice(written[1]), anna.refused, ben.refused]),
+  );
+  check(
+    "each of them is listed in `requests` of the sheet it went to",
+    same(lines(ben, from[1]), ["GET Words!A2:P 404", "PUT Words!G2:L2 404", "POST Activity!A2:D:append 404", "POST :batchUpdate addSheet More 404", "PUT Words!G2:L2 404"]) &&
+      same(lines(anna, from[0]), ["GET Words!A2:P 404", "PUT Words!G2:L2 404"]),
+    JSON.stringify([lines(anna, from[0]), lines(ben, from[1])]),
+  );
+
+  // ---- writes and refused stay per sheet
+  ben.failWrites(503);
+  const own = [await call(page, "POST", `${on(anna, "Activity!A2:D")}:append?${RAW}`, DAY, as(anna)), await call(page, "POST", `${on(ben, "Activity!A2:D")}:append?${RAW}`, DAY, as(ben))];
+  ben.failWrites(false);
+  check(
+    "each account writes its own sheet, and the failure switch of one sheet does not reach the other",
+    same(own.map((answer) => answer.status), [200, 503]) && anna.writes.length === written[0] + 1 && anna.refused.length === 0 && ben.writes.length === written[1] && same(ben.refused.map((w) => w.range), ["Activity!A2:D"]) && anna.tabs.Activity.length === 2 && ben.tabs.Activity.length === 1,
+    JSON.stringify([own.map((answer) => answer.status), anna.writes.slice(written[0]), ben.refused]),
+  );
+
+  // ---- clips
+  const fetched = [anna.clips.fetched.length, ben.clips.fetched.length];
+  from = [anna.requests.length, ben.requests.length];
+  const size = (ms) => 44 + ms * 48; // 24 kHz, 16 bit, mono
+  r = await call(page, "GET", `${DRIVE}/w1?alt=media`, undefined, as(ben));
+  check("a clip both sheets name is listed with the sheet of the caller", r.status === 200 && same(ben.clips.fetched.slice(fetched[1]), ["w1"]) && anna.clips.fetched.length === fetched[0], JSON.stringify([r, anna.clips.fetched, ben.clips.fetched]));
+  r = await call(page, "GET", `${DRIVE}/ben-clip?alt=media`, undefined, as(ben));
+  check("a clip only one sheet names is downloaded with that account's token", r.status === 200 && r.size === size(clipLength(ben, "ben-clip")) && ben.clips.fetched.at(-1) === "ben-clip", JSON.stringify(r));
+  r = await call(page, "GET", `${DRIVE}/ben-clip?alt=media`, undefined, as(anna));
+  check(
+    "with the other account's token it is a 404 and is not downloaded",
+    r.status === 404 && r.body.error.message === "File not found: ben-clip." && ben.clips.fetched.length === fetched[1] + 2 && same(lines(ben, from[1]).at(-1), "GET Drive clip ben-clip 404") && anna.requests.length === from[0],
+    JSON.stringify([r, lines(anna, from[0]), lines(ben, from[1])]),
+  );
+
+  // ---- through the app
+  useAccount(app.context, ben);
+  from = [anna.requests.length, ben.requests.length];
+  await page.reload();
+  await page.waitForFunction(() => window.__screen() === "home").catch(() => {});
+  const calledBen = lines(ben, from[1]);
+  check(
+    "after the switch and a reload the app runs on the second account: it finds and reads that spreadsheet",
+    (await screen(page)) === "home" && calledBen.includes("GET Drive files (spreadsheet) 200") && calledBen.includes("GET Words!A2:P 200") && calledBen.every((line) => line.endsWith(" 200")),
+    `${await screen(page)}: ${calledBen.join(", ")}`,
+  );
+  check("and sends nothing to the first account's sheet", anna.requests.length === from[0], lines(anna, from[0]).join(", "));
+  await page.click("#btn-cards");
+  await page.waitForSelector("#card:not([hidden])").catch(() => {});
+  const word = await page.textContent("#word-front");
+  check("a session shows a word of the second account", ["el pan", "la sal"].includes(word), word);
+  check("no page error", app.errors.length === 0, app.errors.join(" | "));
+
+  const other = await open({ sheet: ben });
+  check("a device opened with the second account reaches Home", (await screen(other.page)) === "home" && other.sheet === ben, await screen(other.page));
+  let clash = false;
+  try {
+    useAccount(other.context, createSheet({ id: "sheet-ben" }));
+  } catch {
+    clash = true;
+  }
+  check("a second account with the spreadsheet ID of the first is refused", clash);
+  await other.context.close();
+  await app.context.close();
+}
+
 // ----------------------------------------------------------------------- Drive
 
 scenario("Drive");
 {
-  const list = (mime) => `${DRIVE}?${new URLSearchParams({ q: `mimeType='${mime}' and trashed=false`, fields: "files(id,createdTime)", orderBy: "createdTime" })}`;
   let r = await call(page, "GET", list("application/vnd.google-apps.spreadsheet"));
   check("discovery finds the spreadsheet", r.status === 200 && same(r.body.files.map((f) => f.id), ["stub-sheet"]), JSON.stringify(r));
   r = await call(page, "GET", list("application/vnd.google-apps.folder"));

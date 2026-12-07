@@ -11,7 +11,7 @@ request which ones ran.
 
 ## Install and run
 
-You need Node 20 or newer and Google Chrome installed. No browser is
+You need Node 22 or newer and Google Chrome installed. No browser is
 downloaded; the only dependency is `playwright-core`.
 
 ```sh
@@ -32,17 +32,16 @@ HEADED=1 node checks/smoke.mjs    # in a Chrome window you can watch
 |---|---|
 | `checks/smoke.mjs` | The app starts and reaches Home; a sheet without the `Activity` tab; a sheet without the `Settings` tab; a grade is written to its `Words!G:L` range; a failed save shows the banner and is sent again. |
 | `checks/home.mjs` | Home with the streak and the Daily challenge button (#108): every Home state at 375×667, 375×550 and 1024×768, measured against `design/mockups/home.html` in the same Chrome; the first paint; Home coming to the front; the day data per spreadsheet; failing writes; a token that has run out (#119); the keyboard and the accessible names; Practice from the new Home. |
-| `checks/home.mjs` | Home with the streak and the Daily challenge button (#108): every Home state at 375×667, 375×550 and 1024×768, measured against `design/mockups/home.html` in the same Chrome; the first paint; Home coming to the front; the day data per spreadsheet; failing writes; a token that has run out (#119); the keyboard and the accessible names; Practice from the new Home. |
-| `checks/selfcheck.mjs` | The harness itself: what the stub answers, two devices, the clock, the audio log. Run it after a change to `harness.mjs`. It sends unknown requests on purpose and prints them. |
+| `checks/selfcheck.mjs` | The harness itself: what the stub answers, a refused token request, two devices, two accounts, the clock, the audio log. Run it after a change to `harness.mjs`. It sends unknown requests on purpose and prints them. |
 
 ## What is real and what is stubbed
 
 | Real | Stubbed |
 |---|---|
 | Google Chrome, the build installed on the machine | `js/config.js`: a stub client ID (a real `site/js/config.js` on disk is not used) |
-| `site/` of this working copy, unchanged: the page, all its modules, the CSS | `accounts.google.com/gsi/client`: a token client that hands out a dummy token, with no popup |
+| `site/` of this working copy, unchanged: the page, all its modules, the CSS | `accounts.google.com/gsi/client`: a token client that hands out a dummy token, with no popup, or refuses to when a check says so |
 | `localStorage`, the `<audio>` element, `speechSynthesis` | Drive: discovery of the spreadsheet and of the audio folder, and clip downloads (silent WAVs) |
-| The browser's policies, such as autoplay | Sheets: one in-memory spreadsheet |
+| The browser's policies, such as autoplay | Sheets: one in-memory spreadsheet per account |
 | Key presses and mouse clicks | Sound output is muted. Speech is spoken at volume 0. |
 
 A check never talks to the internet. Every request that does not go to the
@@ -62,7 +61,8 @@ What the stubbed Sheets API does:
 | `POST …/values/{range}:append?valueInputOption=RAW` | Adds the rows after the last row that holds anything and answers with `updates.updatedRange`. |
 | `POST …:batchUpdate` with `addSheet` | Creates the tab. A title that exists is a 400. |
 | A read or write on a tab that does not exist | 400, as Google answers. The app relies on that. |
-| A call without the stub's token | 401 |
+| A call without the token of an account the device knows | 401 |
+| A call with one account's token on another account's spreadsheet | 404, "Requested entity was not found.", see [Two accounts](#two-accounts) |
 | Anything else | 500, see [Unknown requests](#unknown-requests) |
 
 Ranges can be `Tab!A1:P1`, `Tab!A2:P`, `Tab!A:D`, `Tab!C5` or `Tab`, on any
@@ -71,6 +71,11 @@ tab.
 Known differences from Google: the stub has no grid limits, no quota and no
 delay; an append does not look for a "table" as Google does, it goes after
 the last row; a stub token never runs out on the stub's side.
+
+Not known to be the same as Google: the 404 for a file of another account
+(a spreadsheet, or a clip with "File not found: <id>."). It is what is
+expected for a file the app may not see for this user. Nobody has tried it
+with real accounts.
 
 ## Write a check
 
@@ -115,9 +120,11 @@ wait and read the page.
 |---|---|
 | `serve()` | Serves `site/` on a free port. Returns `{ origin, close }`. |
 | `launch()` | Starts the system's Chrome, headless unless `HEADED=1`, sound output muted. |
-| `createSheet({ words, settings, activity })` | The in-memory spreadsheet, see [The sheet](#the-sheet). |
+| `createSheet({ words, settings, activity, id })` | The in-memory spreadsheet of one account, see [The sheet](#the-sheet). |
 | `words(...)` | Builds a `Words` tab, see [The sheet](#the-sheet). |
 | `openApp(browser, { origin, sheet, viewport, now })` | A new device: a fresh browser context with empty `localStorage`, the stubs installed, the page opened. Waits until the app has left the loading screen. Returns `{ page, context, sheet, errors }`. |
+| `refuseToken(context, on)` | The switch of one device for a token that cannot be had, see [No token](#no-token). |
+| `useAccount(context, sheet)` | The switch of one device for the account that signs in, see [Two accounts](#two-accounts). |
 | `screen(page)` | The screen on show: `home`, `empty`, `done`, `listen`, `signin`, `error`, `onboard-language`, …, or `card[la casa]:front` and `card[la casa]:back` in a session. |
 | `until(probe, { timeout, what })` | Waits for something outside the page, such as a write reaching the sheet. |
 | `wordRow(sheet, word)` | The sheet row of a word. |
@@ -127,14 +134,15 @@ wait and read the page.
 **`errors`** collects, for the whole context: page errors, `console.error`,
 failed loads from `site/`, and requests the stub did not know. A Google call
 that the stub refused on purpose is not an error: a missing tab, a call
-without a token, the failure switch, offline. A check should end with
-`errors` being empty.
+without a token, the failure switch, a file of another account, offline. A
+check should end with `errors` being empty.
 
 `openApp` waits for Home or for the screen the sheet leads to: `empty` for a
 sheet without words, `onboard-language` when `learning_language` is not set.
 
 `openApp` also takes `noVoices: true` (the browser then reports no speech
-voices) and `context` (see [Two devices](#two-devices)).
+voices), `refuseToken: true` (see [No token](#no-token)) and `context` (see
+[Two devices](#two-devices)).
 
 ## The sheet
 
@@ -173,6 +181,7 @@ The sheet object:
 
 | Member | What it is |
 |---|---|
+| `id`, `token` | The spreadsheet's ID and the access token of its account: `stub-sheet` and `stub-token`. `createSheet({ id })` makes another account, see [Two accounts](#two-accounts). |
 | `tabs` | `tabs.Words`, `tabs.Settings`, `tabs.Activity`: the cells as they are now, all strings. A tab that does not exist is `null`. A check may edit them, for example to act as another device. |
 | `writes` | Every write that was applied, in order, as `{ method, range, values }`, with `values` as the app sent them. An append also has `updatedRange`. An added tab is `{ method: "POST", range: null, values: null, addSheet: title }`. |
 | `failWrites(status)` | The switch for failed saves. From this call on, every write is answered with this status and changes nothing. `failWrites(false)` lets writes through again. |
@@ -183,6 +192,36 @@ The sheet object:
 **Offline.** `await context.setOffline(true)` takes one device offline: its
 Google calls fail as they do without a network, and `navigator.onLine` is
 `false`. `setOffline(false)` brings it back.
+
+### No token
+
+`refuseToken(context)` makes every token request of one device fail, as when
+the Google session has ended or the browser blocked the popup of a silent
+request. The token client calls
+`error_callback({ type: "popup_failed_to_open" })` and does not call
+`callback`. That is the case `auth.js` handles for a blocked popup.
+`refuseToken(context, false)` lets token requests succeed again.
+
+```js
+const { page, context } = await openApp(browser, { origin, sheet, now: "2026-12-06T10:00:00" });
+
+await context.clock.fastForward(2 * 60 * 60 * 1000); // the app's token has run out
+refuseToken(context);                                 // and it cannot get a new one
+// … what the app does now
+refuseToken(context, false);
+await page.click("#btn-signin");                      // this request gets a token
+```
+
+- The switch can be changed while the page is open. It counts at the moment
+  of a token request.
+- To have it on before the app starts, open the device with
+  `openApp(browser, { origin, sheet, refuseToken: true })`. The first silent
+  request of the app then fails and the app ends on the `signin` screen.
+- It does not take away the token the app already holds. That token stays
+  valid until its hour is over, so move the clock on first (see
+  [The clock](#the-clock)).
+- It belongs to the device, not to the sheet: a second device on the same
+  sheet still gets its token.
 
 ## Two devices
 
@@ -199,6 +238,50 @@ To open a second tab on the same device, pass the first one's context:
 `openApp(browser, { context: phone.context })`. It shares `localStorage`,
 the sheet and the clock. To start the app again on a device, use
 `page.reload()`.
+
+## Two accounts
+
+A sheet is one Google account: its spreadsheet, its clips and its access
+token. `createSheet()` is the default account, with the spreadsheet
+`stub-sheet` and the token `stub-token`. A second account is a sheet with a
+spreadsheet ID of its own; `sheet.token` is its token.
+
+```js
+const anna = createSheet();
+const ben = createSheet({ id: "sheet-ben", words: words("el pan", "la sal") });
+const { page, context } = await openApp(browser, { origin, sheet: anna }); // anna is signed in
+
+useAccount(context, ben);        // the next token request of this device is for ben
+await page.click("#btn-signin"); // for example on the sign-in screen
+```
+
+- `useAccount(context, sheet)` says which account the next token request of
+  one device is for. It can be changed while the page is open. The app keeps
+  the token it holds; it gets the other account's token with its next token
+  request: after a reload, from the sign-in button, or when its token has
+  run out.
+- The stub answers by token. The spreadsheet discovery returns the
+  spreadsheet of the token's account. A Sheets call with one account's token
+  on the other account's spreadsheet is refused with 404 and "Requested
+  entity was not found.", and changes nothing.
+- A device knows the account it was opened with and every account named in
+  a `useAccount` call, from that call on. The token of an account it does
+  not know is a 401. A spreadsheet ID that none of its accounts has is an
+  [unknown request](#unknown-requests), as before.
+- `writes`, `refused`, `requests` and `clips` stay per sheet. A request is
+  listed with the sheet it went to, so the 404 above is in `requests` of the
+  spreadsheet that was asked, not of the caller. The discovery is listed
+  with the account of its token. `failWrites` of one sheet does not reach
+  the other.
+- A clip ID belongs to the sheet that names it. When both sheets name it,
+  the download counts for the caller's own sheet. With the token of an
+  account whose sheet does not name it, the download is a 404, "File not
+  found: <id>.".
+- The audio log names clips after the sheet the device was opened with. The
+  clips of an account that signs in later get the right names only when
+  both sheets name their clips alike, as `words()` does by default.
+- Two accounts on one device need two spreadsheet IDs. An ID has letters,
+  digits, `-` and `_`.
 
 ## The clock
 
@@ -227,7 +310,8 @@ await context.clock.runFor(30_000);                       // let 30 s of timers 
   devices have two clocks, so set both.
 - The access token lives for one hour. After a jump of more than an hour the
   app holds no valid token. A call the app then sends without fetching a new
-  one is answered with 401, as Google would.
+  one is answered with 401, as Google would. To make the request for a new
+  one fail, see [No token](#no-token).
 
 ## Audio and speech
 
