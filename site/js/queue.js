@@ -1,11 +1,16 @@
-// Stats write-back with a pending-write queue (ADR-0003).
+// Pending-write queues (ADR-0003, ADR-0010 §6).
 //
-// Two layers in this module:
-//   1. A pure core (entry building, enqueue with per-row dedupe,
-//      serialization) — no DOM, no network, no localStorage.
-//   2. `createWriteQueue(deps)` — the storage + fetch glue. Dependencies are
-//      injected so the module stays unit-testable and does not hard-couple
-//      to auth.js/sheets.js (which app.js wires in):
+// Three layers in this module:
+//   1. A pure core for the review queue (entry building, enqueue with
+//      per-row dedupe, serialization) — no DOM, no network, no localStorage.
+//   2. `createPendingQueue(deps)` — the generic retry mechanism: immediate
+//      attempt, one silent re-auth on a 401, a persisted queue with one
+//      entry per key, a retry timer, flush in order. What an entry is, which
+//      key it has, where it is stored and how it is written are injected.
+//   3. `createWriteQueue(deps)` — the review queue: a thin wrapper over
+//      layer 2, keyed by sheet row. Dependencies are injected so the module
+//      stays unit-testable and does not hard-couple to auth.js/sheets.js
+//      (which app.js wires in):
 //        - writeStats(entry): writes the entry's G:L stats values to its row
 //          (e.g. a wrapper around sheets.writeStats with the current token);
 //          must reject with an error carrying `status: 401` on auth failure.
@@ -35,13 +40,37 @@ export function wordToEntry(word) {
   };
 }
 
+const rowKey = (entry) => entry.rowIndex;
+const isRowEntry = (entry) => Number.isInteger(entry?.rowIndex);
+
+/** `entries` without any entry of the same key, and `entry` at the end. */
+function enqueueBy(entries, entry, keyOf) {
+  const key = keyOf(entry);
+  return [...entries.filter((e) => keyOf(e) !== key), entry];
+}
+
+/**
+ * Parse a persisted queue, keeping the entries `isEntry` accepts. Anything
+ * unreadable (corrupt JSON, not an array) yields an empty queue.
+ */
+function parseEntries(raw, isEntry) {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return isEntry ? parsed.filter((e) => isEntry(e)) : parsed;
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Add an entry to the queue. Any older entry for the same row is dropped
  * (its values are superseded — last write per row wins), the new entry goes
  * to the end. Returns a new array.
  */
 export function enqueue(entries, entry) {
-  return [...entries.filter((e) => e.rowIndex !== entry.rowIndex), entry];
+  return enqueueBy(entries, entry, rowKey);
 }
 
 /** Serialize a queue for persistence. */
@@ -54,14 +83,7 @@ export function serialize(entries) {
  * yields an empty queue rather than an error.
  */
 export function deserialize(raw) {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((e) => e && Number.isInteger(e.rowIndex));
-  } catch {
-    return [];
-  }
+  return parseEntries(raw, isRowEntry);
 }
 
 // ---------------------------------------------- storage + fetch glue
@@ -71,37 +93,49 @@ function isAuthError(error) {
 }
 
 /**
- * Create the write-back queue.
+ * Create a persisted pending queue: the retry mechanism of ADR-0003, for any
+ * kind of entry. Entries must be JSON-serializable and carry their full
+ * target values (not deltas), so replaying one is idempotent.
  *
  * @param {object} deps
- * @param {(entry: object) => Promise<void>} deps.writeStats
- * @param {() => Promise<boolean>} [deps.refreshAuth]
+ * @param {string} deps.storageKey localStorage key of this queue
+ * @param {(entry: any) => string | number} deps.keyOf at most one pending
+ *   entry per key — a newer entry replaces the older one
+ * @param {(entry: any) => Promise<void>} deps.write must reject with an
+ *   error carrying `status: 401` on auth failure
+ * @param {() => Promise<boolean>} [deps.refreshAuth] one silent re-auth
+ *   attempt; resolves true when a fresh token is available
+ * @param {(value: any) => boolean} [deps.isEntry] filter for persisted
+ *   entries; values it rejects are dropped when the queue is read back
  * @param {{getItem,setItem,removeItem}} [deps.storage]
  * @param {number} [deps.retryIntervalMs] retry timer while the queue is
  *   non-empty; 0 disables the timer (used in tests). Default 30s.
- * @returns {{recordGrade, flush, onStatusChange, pendingCount}}
+ * @returns {{submit, flush, onStatusChange, pendingCount, entries}}
  */
-export function createWriteQueue({
-  writeStats,
+export function createPendingQueue({
+  storageKey,
+  keyOf,
+  write,
   refreshAuth,
+  isEntry,
   storage = globalThis.localStorage,
   retryIntervalMs = 30_000,
-} = {}) {
-  let entries = deserialize(storage.getItem(STORAGE_KEY));
+}) {
+  let pending = parseEntries(storage.getItem(storageKey), isEntry);
   const listeners = new Set();
   let timer = null;
   let flushing = false;
 
   function notify() {
-    for (const listener of listeners) listener({ pendingCount: entries.length });
+    for (const listener of listeners) listener({ pendingCount: pending.length });
   }
 
   function persist() {
-    if (entries.length === 0) {
-      storage.removeItem(STORAGE_KEY);
+    if (pending.length === 0) {
+      storage.removeItem(storageKey);
       stopTimer();
     } else {
-      storage.setItem(STORAGE_KEY, serialize(entries));
+      storage.setItem(storageKey, serialize(pending));
       startTimer();
     }
     notify();
@@ -126,7 +160,7 @@ export function createWriteQueue({
    */
   async function attemptWrite(entry) {
     try {
-      await writeStats(entry);
+      await write(entry);
       return true;
     } catch (error) {
       if (!isAuthError(error) || !refreshAuth) return false;
@@ -139,7 +173,7 @@ export function createWriteQueue({
     }
     if (!refreshed) return false;
     try {
-      await writeStats(entry);
+      await write(entry);
       return true;
     } catch {
       return false;
@@ -147,36 +181,36 @@ export function createWriteQueue({
   }
 
   /**
-   * Record a graded card: attempt the sheet write immediately; on failure
-   * park the entry in the persisted pending queue (UI stays optimistic).
+   * Attempt the write immediately; on failure park the entry in the
+   * persisted pending queue (the caller stays optimistic).
    */
-  async function recordGrade(word) {
-    const entry = wordToEntry(word);
+  async function submit(entry) {
     if (await attemptWrite(entry)) {
-      // A successful fresh write supersedes any queued value for this row.
-      if (entries.some((e) => e.rowIndex === entry.rowIndex)) {
-        entries = entries.filter((e) => e.rowIndex !== entry.rowIndex);
+      // A successful fresh write supersedes any queued value for this key.
+      const key = keyOf(entry);
+      if (pending.some((e) => keyOf(e) === key)) {
+        pending = pending.filter((e) => keyOf(e) !== key);
         persist();
       }
       return;
     }
-    entries = enqueue(entries, entry);
+    pending = enqueueBy(pending, entry, keyOf);
     persist();
   }
 
   /**
    * Replay the queue in order. Stops at the first entry that still fails
-   * (the rest keep their order for the next attempt). Called by app.js on
-   * start and after re-auth, and by the internal timer while non-empty.
+   * (the rest keep their order for the next attempt). Called by the owner
+   * on start and after re-auth, and by the internal timer while non-empty.
    */
   async function flush() {
     if (flushing) return;
     flushing = true;
     try {
-      while (entries.length > 0) {
-        const ok = await attemptWrite(entries[0]);
+      while (pending.length > 0) {
+        const ok = await attemptWrite(pending[0]);
         if (!ok) break;
-        entries = entries.slice(1);
+        pending = pending.slice(1);
         persist();
       }
     } finally {
@@ -185,23 +219,72 @@ export function createWriteQueue({
   }
 
   /**
-   * Subscribe to queue status for the "N unsaved reviews" banner. The
-   * callback fires immediately with the current state and on every change.
-   * Returns an unsubscribe function.
+   * Subscribe to the queue status (e.g. for the "N unsaved reviews"
+   * banner). The callback fires immediately with the current state and on
+   * every change. Returns an unsubscribe function.
    */
   function onStatusChange(callback) {
     listeners.add(callback);
-    callback({ pendingCount: entries.length });
+    callback({ pendingCount: pending.length });
     return () => listeners.delete(callback);
   }
 
   function pendingCount() {
-    return entries.length;
+    return pending.length;
+  }
+
+  /** The queued entries, in order — a copy of the list. */
+  function entries() {
+    return [...pending];
   }
 
   // If a previous session left entries behind, keep the retry timer alive
-  // until app.js flushes them.
-  if (entries.length > 0) startTimer();
+  // until the owner flushes them.
+  if (pending.length > 0) startTimer();
 
-  return { recordGrade, flush, onStatusChange, pendingCount };
+  return { submit, flush, onStatusChange, pendingCount, entries };
+}
+
+/**
+ * Create the write-back queue of the review stats: a pending queue keyed by
+ * sheet row, stored under {@link STORAGE_KEY}.
+ *
+ * @param {object} deps
+ * @param {(entry: object) => Promise<void>} deps.writeStats
+ * @param {() => Promise<boolean>} [deps.refreshAuth]
+ * @param {{getItem,setItem,removeItem}} [deps.storage]
+ * @param {number} [deps.retryIntervalMs] retry timer while the queue is
+ *   non-empty; 0 disables the timer (used in tests). Default 30s.
+ * @returns {{recordGrade, flush, onStatusChange, pendingCount}}
+ */
+export function createWriteQueue({
+  writeStats,
+  refreshAuth,
+  storage = globalThis.localStorage,
+  retryIntervalMs = 30_000,
+} = {}) {
+  const queue = createPendingQueue({
+    storageKey: STORAGE_KEY,
+    keyOf: rowKey,
+    write: writeStats,
+    refreshAuth,
+    isEntry: isRowEntry,
+    storage,
+    retryIntervalMs,
+  });
+
+  /**
+   * Record a graded card: attempt the sheet write immediately; on failure
+   * park the entry in the persisted pending queue (UI stays optimistic).
+   */
+  async function recordGrade(word) {
+    await queue.submit(wordToEntry(word));
+  }
+
+  return {
+    recordGrade,
+    flush: queue.flush,
+    onStatusChange: queue.onStatusChange,
+    pendingCount: queue.pendingCount,
+  };
 }
