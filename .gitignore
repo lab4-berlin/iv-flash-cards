@@ -1,3 +1,6 @@
 # Real config lives only locally (copy of site/js/config.example.js) or is
 # generated at deploy time from GitHub Actions secrets (issue #24).
 site/js/config.js
+
+# The browser-check harness's own dependency (playwright-core, ADR-0011).
+tools/browser-check/node_modules/
