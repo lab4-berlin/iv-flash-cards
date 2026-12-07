@@ -4,8 +4,9 @@
 // design/flashcard-review.md.
 //
 // States: loading → signin? → onboarding? → (empty | home) → reviewing →
-// done → home; Import (issue #37, importscreen.js) and Listen (issue #41,
-// listenscreen.js) are their own screens. Error screen on startup read
+// done → home; Import (issue #37, importscreen.js), Listen (issue #41,
+// listenscreen.js) and the challenge finish screen (issue #110,
+// finishscreen.js) are their own screens. Error screen on startup read
 // failure; sync banner driven by the two pending queues.
 //
 // Home shows the streak and the Daily challenge (issue #101/#108,
@@ -50,8 +51,9 @@ import {
   everFinished,
 } from "./activity.js";
 import { createActivityStore, PENDING_KEY, MIRROR_KEY } from "./activitystore.js";
-import { challengeButton } from "./homeflow.js";
+import { challengeButton, finishStreak } from "./homeflow.js";
 import { renderStreakBlock } from "./streakblock.js";
+import { initFinishScreen } from "./finishscreen.js";
 import { choicesAvailable, buildQuestion } from "./distractors.js";
 import * as speech from "./speech.js";
 import * as apikey from "./apikey.js";
@@ -130,6 +132,7 @@ const MESSAGE_STATES = [
   "state-signin",
   "state-error",
   "state-home",
+  "state-finish",
   "state-listen",
   "state-empty",
   "state-done",
@@ -514,9 +517,66 @@ function prepareChallenge() {} // SEAM #109
 
 function startChallenge() {} // SEAM #109
 
-// SEAM #110
+// ------------------- challenge finish screen (issue #110, ADR-0010 §8)
+
+// The screen itself is finishscreen.js. Its buttons are Home's: Done
+// returns Home from memory, and the Practice row calls the start functions
+// Home's row calls, inside the tap or key press, so audio priming and
+// availability are the same.
+const finishScreen = initFinishScreen({
+  onDone: () => showHome(),
+  onCards: () => startSession("cards"),
+  onChoices: () => startChoices(),
+  onListen: () => openListen(),
+  // `activity` exists only once the spreadsheet is known, long before the
+  // first challenge can end.
+  isPending: (day) => activity.isPending(day),
+  onStatusChange: (callback) => activity.onStatusChange(callback),
+});
+
+/**
+ * The screen after the last answer of a challenge. The session (#109) calls
+ * it and it ends the session.
+ *
+ * `day` is the day the sitting started on, and the streak block is rendered
+ * for that day, not for the device's today: a sitting that crossed midnight
+ * shows the day it counted for (ADR-0010 §8). The block opens as it was
+ * before the finishing answer (`streakBefore`, today's mark open) and then
+ * changes to what `activity` holds now; the "not saved yet" line follows
+ * the save of that day.
+ *
+ * The Practice row is Home's and its buttons start what Home's start, so
+ * its status line and Choices' availability are those of the device's
+ * today — what Home shows after Done.
+ *
+ * @param {object} finish
+ * @param {string} finish.day ISO date the session started on
+ * @param {number} finish.streakBefore `streak(activity.days(), day)` taken
+ *   before the finishing answer was recorded
+ */
 function showFinish({ day, streakBefore }) {
-  showHome();
+  session = null;
+  reviewAudio.stop();
+  const days = activity.days();
+  const today = localToday();
+  const dueQueue = buildQueue(words, today);
+
+  showState("state-finish");
+  finishScreen.open({
+    day,
+    ...finishStreak({
+      count: streak(days, day),
+      strip: strip(days, day),
+      streakBefore,
+    }),
+    status: homeStatusText(dueQueue.length, today),
+    choicesAvailable: choicesAvailable(words),
+  });
+
+  // Warm the clips of the first card a Practice button would open, as Home
+  // does, so its word starts as the card opens (#100).
+  const firstCard = (dueQueue.length === 0 ? buildAheadQueue(words, today) : dueQueue)[0];
+  if (firstCard) clipPlayer.preload(cardClipIds(firstCard));
 }
 
 // ------------------------------------- Home shows today (ADR-0010 §7, #108)

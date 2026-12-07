@@ -257,10 +257,7 @@ const near = (a, b) => Math.abs(a - b) <= 0.6;
  * - the status line's text, and so its width (the fixtures have other word
  *   counts): on web its centre is compared instead;
  * - on a phone, left edges and widths: the mockup's phone frame has a 1px
- *   border inside its 375px, so its column is 341px wide, not 343px;
- * - the letter case of the printed shortcuts: the mockup prints "enter" as
- *   typed, the app prints shortcuts in the Caption style (uppercase), as
- *   design-system.md says and as Home did before.
+ *   border inside its 375px, so its column is 341px wide, not 343px.
  */
 function differences(app, mock, { web }) {
   const out = [];
@@ -284,7 +281,6 @@ function differences(app, mock, { web }) {
     if (a.role !== "status" && !isBox && a.text !== m.text) out.push(`${a.role} text: app "${a.text}", mockup "${m.text}"`);
     const props = isBox ? BOX_STYLE : [...TEXT_STYLE, ...BOX_STYLE];
     for (const prop of props) {
-      if (isKey && prop === "textTransform") continue;
       if (a.style[prop] !== m.style[prop]) out.push(`${a.role} ${prop}: app ${a.style[prop]}, mockup ${m.style[prop]}`);
     }
   });

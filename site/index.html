@@ -130,6 +130,33 @@
       </button>
     </section>
 
+    <!-- Challenge finish screen (issue #101/#110, design/daily-challenge.md
+         "The finish screen"): Home's column and Home's components — the
+         streak block (js/streakblock.js) and the Practice group, labelled
+         "Keep practicing" here. Done is the only solid button. No close
+         button, no mute switch, no progress row: it is not a session
+         screen. Filled and driven by js/finishscreen.js; the shortcut
+         captions (.key, .keys3) show on web only. -->
+    <section id="state-finish" class="home finish" hidden>
+      <h3 class="home-title">Daily challenge done</h3>
+      <div id="finish-streak" class="streak"></div>
+      <p class="finish-msg">Come back tomorrow to keep it going.</p>
+      <!-- Only while the finished day is waiting to be saved again. -->
+      <p id="finish-warn" class="warn finish-warn" hidden>Today is not saved yet &mdash; retrying in the background</p>
+      <button id="finish-done" class="btn solid wide finish-done" type="button">
+        <span class="key" aria-hidden="true">enter</span>Done
+      </button>
+      <div class="group-label">Keep practicing</div>
+      <p id="finish-status" class="status"></p>
+      <div class="row3">
+        <button id="finish-cards" class="btn outline" type="button">Cards</button>
+        <button id="finish-choices" class="btn outline" type="button">Choices</button>
+        <button id="finish-listen" class="btn outline" type="button">Listen</button>
+      </div>
+      <div class="keys3" aria-hidden="true"><span>F</span><span>C</span><span>L</span></div>
+      <div id="finish-choices-caption" class="btn-cap" hidden>Choices needs at least 4 words</div>
+    </section>
+
     <!-- Listen screen (issue #41, design/listening-mode.md): hands-free
          continuous playback. A fixed overlay in the app's one palette
          (design-system.md), driven by js/listenscreen.js -->

@@ -5,6 +5,7 @@ import {
   challengeButton,
   weekdayLetter,
   streakSentence,
+  finishStreak,
 } from "../site/js/homeflow.js";
 import { todayStatus, streak, strip } from "../site/js/activity.js";
 
@@ -218,4 +219,120 @@ test("the last entry is today whatever its weekday; an empty strip is the count 
     "3 day streak. Last 3 days: Sunday missed, today not finished yet.",
   );
   assert.equal(streakSentence(0, []), "0 day streak.");
+});
+
+// ------------------------------ the streak block of the finish screen (#110)
+
+/** What the finish screen gets for a history in which `day` was just
+ *  finished, as app.js builds it. */
+function finish(days, streakBefore, day = TODAY) {
+  return finishStreak({
+    count: streak(days, day),
+    strip: strip(days, day),
+    streakBefore,
+  });
+}
+
+const states = (view) => view.strip.map((entry) => entry.state);
+
+test("the streak continues (4 → 5): before has the old count and today open, after is the streak now", () => {
+  // The mockup's week, with today finished.
+  const days = history(
+    ["2026-12-03"],
+    ["2026-12-05"],
+    ["2026-12-06"],
+    ["2026-12-07"],
+    ["2026-12-08"],
+    [TODAY],
+  );
+  const { before, after } = finish(days, 4);
+  assert.equal(after.count, 5);
+  assert.deepEqual(states(after), ["done", "missed", "done", "done", "done", "done", "done"]);
+  assert.equal(before.count, 4);
+  assert.deepEqual(states(before), ["done", "missed", "done", "done", "done", "done", "open"]);
+});
+
+test("after is the count and the strip that were passed in, unchanged", () => {
+  const days = history(["2026-12-08"], [TODAY]);
+  const count = streak(days, TODAY);
+  const now = strip(days, TODAY);
+  const copy = structuredClone(now);
+  const { before, after } = finishStreak({ count, strip: now, streakBefore: 1 });
+  assert.equal(after.count, count);
+  assert.equal(after.strip, now);
+  assert.deepEqual(now, copy); // building "before" did not touch it
+  assert.notEqual(before.strip, now);
+});
+
+test("before differs from after only in the count and in the state of the last day", () => {
+  const days = history(["2026-12-07"], ["2026-12-08"], [TODAY]);
+  const { before, after } = finish(days, 2);
+  assert.deepEqual(before.strip.slice(0, -1), after.strip.slice(0, -1));
+  assert.deepEqual(before.strip.at(-1), { ...after.strip.at(-1), state: "open" });
+  assert.equal(after.strip.at(-1).state, "done");
+});
+
+test("the first finished challenge (0 → 1): the earlier days stay neutral in both states", () => {
+  const { before, after } = finish(history([TODAY]), 0);
+  assert.equal(before.count, 0);
+  assert.deepEqual(states(before), ["neutral", "neutral", "neutral", "neutral", "neutral", "neutral", "open"]);
+  assert.equal(after.count, 1);
+  assert.deepEqual(states(after), ["neutral", "neutral", "neutral", "neutral", "neutral", "neutral", "done"]);
+});
+
+test("the first after a lost streak (0 → 1): the earlier days are done or missed in both states", () => {
+  const days = history(
+    ["2026-12-03"],
+    ["2026-12-04"],
+    ["2026-12-05"],
+    ["2026-12-06"],
+    [TODAY],
+  );
+  const { before, after } = finish(days, 0);
+  assert.equal(before.count, 0);
+  assert.deepEqual(states(before), ["done", "done", "done", "done", "missed", "missed", "open"]);
+  assert.equal(after.count, 1);
+  assert.deepEqual(states(after), ["done", "done", "done", "done", "missed", "missed", "done"]);
+});
+
+test("the day was already finished (streakBefore equals the count): there is no before state", () => {
+  const days = history(["2026-12-07"], ["2026-12-08"], [TODAY]);
+  const { before, after } = finish(days, 3);
+  assert.equal(before, null);
+  assert.equal(after.count, 3);
+  assert.equal(after.strip.at(-1).state, "done");
+});
+
+test("a sitting that crossed midnight: both states are for the day it started on", () => {
+  // Rendered for Tuesday the 8th, whatever the clock says by now.
+  const days = history(["2026-12-06"], ["2026-12-07"], ["2026-12-08"]);
+  const { before, after } = finish(days, 2, "2026-12-08");
+  assert.equal(after.count, 3);
+  assert.equal(after.strip.at(-1).date, "2026-12-08");
+  assert.equal(after.strip.at(-1).state, "done");
+  assert.equal(before.count, 2);
+  assert.equal(before.strip.at(-1).date, "2026-12-08");
+  assert.equal(before.strip.at(-1).state, "open");
+});
+
+test("the sentence follows the state: \"today not finished yet\" before, \"today done\" after", () => {
+  const days = history(["2026-12-08"], [TODAY]);
+  const { before, after } = finish(days, 1);
+  assert.equal(
+    streakSentence(before.count, before.strip),
+    "1 day streak. Last 7 days: Tuesday done, today not finished yet.",
+  );
+  assert.equal(
+    streakSentence(after.count, after.strip),
+    "2 day streak. Last 7 days: Tuesday done, today done.",
+  );
+});
+
+test("a streakBefore that is not a count: there is no before state", () => {
+  const days = history(["2026-12-08"], [TODAY]);
+  for (const streakBefore of [undefined, null, -1, 1.5, "1", NaN]) {
+    const { before, after } = finish(days, streakBefore);
+    assert.equal(before, null, String(streakBefore));
+    assert.equal(after.count, 2);
+  }
 });

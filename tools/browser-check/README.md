@@ -33,6 +33,7 @@ HEADED=1 node checks/smoke.mjs    # in a Chrome window you can watch
 | `checks/smoke.mjs` | The app starts and reaches Home; a sheet without the `Activity` tab; a sheet without the `Settings` tab; a grade is written to its `Words!G:L` range; a failed save shows the banner and is sent again. |
 | `checks/home.mjs` | Home with the streak and the Daily challenge button (#108): every Home state at 375×667, 375×550 and 1024×768, measured against `design/mockups/home.html` in the same Chrome; the first paint; Home coming to the front; the day data per spreadsheet; failing writes; a token that has run out (#119); the keyboard and the accessible names; Practice from the new Home. |
 | `checks/selfcheck.mjs` | The harness itself: what the stub answers, a refused token request, two devices, two accounts, the clock, the audio log. Run it after a change to `harness.mjs`. It sends unknown requests on purpose and prints them. |
+| `checks/finish.mjs` | The challenge finish screen with the streak moment (#110): every finish state at 375×667 and 1024×768, measured against `design/mockups/daily-challenge.html` in the same Chrome; the streak moment step by step on a stopped clock; reduced motion; a sitting across midnight; leaving within the first 400 ms; failing writes and the "not saved yet" line; the Practice row; the keyboard and the accessible names. It plays the Daily challenge from Home, so it needs the challenge session (#109). |
 
 ## What is real and what is stubbed
 
