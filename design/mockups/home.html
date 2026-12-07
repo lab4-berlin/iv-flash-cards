@@ -69,11 +69,12 @@
   .btn-cap { font-size: 14px; line-height: 1.4; color: var(--muted); letter-spacing: .02em; margin-top: 8px; }
   .import { margin-top: 24px; }
 
-  /* Shortcut captions, web only */
-  .key { position: absolute; left: 16px; font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--muted); }
+  /* Shortcut captions, web only. Caption style, so upper case like every
+     other caption here: the key name is typed "enter" and prints "ENTER". */
+  .key { position: absolute; left: 16px; font-size: 14px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .solid .key { color: var(--paper); }
   .keys3 { display: flex; gap: 12px; width: 100%; margin-top: 8px; }
-  .keys3 span { flex: 1; text-align: center; font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; color: var(--muted); }
+  .keys3 span { flex: 1; text-align: center; font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .phone .key, .phone .keys3 { display: none; }
 
   /* Message states (empty sheet) — unchanged */
@@ -99,7 +100,7 @@
 <!-- ============================================================ -->
 <div class="state">
   <h2>1 · Daily challenge not started</h2>
-  <p>The streak block (count, label, last 7 days ending today) sits on top. The Daily challenge is the one solid button and the biggest tap target; its second line is the size of today's set. Today's mark is open: a heavier outline and the weekday letter in ink. Practice is a row of three outline buttons under its own label, with the status line; Import is the last button. Web prints the shortcuts.</p>
+  <p>The streak block (count, label, last 7 days ending today) sits on top. The Daily challenge is the one solid button and the biggest tap target; its second line is the size of today's set. Today's mark is open: a heavier outline and the weekday letter in ink. Practice is a row of three outline buttons under its own label, with the status line; Import is the last button. Web prints the shortcuts in the Caption style, upper case: “ENTER”, “F”, “C”, “L”, “I”.</p>
   <div class="frames">
     <div>
       <div class="frame-label">Mobile · 375</div>

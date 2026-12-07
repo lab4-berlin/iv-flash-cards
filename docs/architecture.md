@@ -122,6 +122,18 @@ Full spec with example rows: `docs/sheet-template.md`.
 
 - **Auth/refresh:** token kept in memory; on 401 → silent re-request → else
   "Reconnect" button. Signing in is the only setup a new device needs.
+  A read asks for a valid token before it is sent, and only one silent
+  token request runs at a time: `auth.requestToken()` replaces the token
+  client's callback, so of two overlapping requests the first would never
+  settle (#119).
+- **One spreadsheet per page load:** the spreadsheet and the clips folder
+  are found once and kept in memory (ADR-0007, ADR-0008). They belong to
+  the account of the token they were found with. A click on the sign-in
+  button can bring another account, so that click makes the app find the
+  spreadsheet again. If it is another one, the page is reloaded, which
+  drops everything that belonged to the first one: the folder, the words
+  and the day store (#108, #123). A change of account without the sign-in
+  screen is not detected: the reads fail until the page is reloaded.
 - **Error handling:** read failure at startup = blocking error screen with
   retry; write failures = non-blocking banner + pending queue.
 - **Where state lives:** what belongs to the user is in the sheet (words,
@@ -130,8 +142,11 @@ Full spec with example rows: `docs/sheet-template.md`.
   device/browser is in `localStorage` under the `iv-flash-cards.` prefix:
   the pending-write queues for reviews (ADR-0003) and for days (ADR-0010),
   the mirror of the last recorded day (ADR-0010), the Gemini key (ADR-0004)
-  and the auto-play mute preference (ADR-0009). The OAuth token and the
-  discovered sheet/folder IDs are memory-only.
+  and the auto-play mute preference (ADR-0009). The queue for days and the
+  mirror belong to one spreadsheet: their keys end with the spreadsheet ID,
+  so a second person in the same browser never gets the first person's day
+  (ADR-0010 §6). The review queue is not kept per spreadsheet yet (#120).
+  The OAuth token and the discovered sheet/folder IDs are memory-only.
 - **Testing strategy:** all logic (scheduler, row mapping, queue core,
   ladder math) lives in pure ES modules with no DOM or fetch dependencies and
   is covered by `node --test` unit tests (no test framework dependency).
@@ -377,14 +392,16 @@ clock, the DOM or the network.
 
 ### `activitystore.js`
 
-`createActivityStore({ sheet, createQueue, storage })`, dependencies
-injected (pattern of `queue.js`): `sheet` is `{ readRows, appendRow,
-updateRow }` over `sheets.js` with a fresh token; `createQueue(write)`
-returns a `createPendingQueue` instance keyed by date.
+`createActivityStore({ sheet, createQueue, storage, mirrorKey })`,
+dependencies injected (pattern of `queue.js`): `sheet` is `{ readRows,
+appendRow, updateRow }` over `sheets.js` with a fresh token;
+`createQueue(write)` returns a `createPendingQueue` instance keyed by date.
+`app.js` creates the store once the spreadsheet is known and gives the
+queue and the mirror keys that end with the spreadsheet ID.
 
 | Method | Behaviour |
 |---|---|
-| `load()` | read + fold, merge the pending entries and the mirror on top, re-submit what the sheet is missing. Rejects on a read failure. |
+| `load()` | read + fold, merge the pending entries and the mirror on top, re-submit what the sheet is missing without waiting for those writes (a date that is already pending is left to the flush). Rejects on a read failure. |
 | `refresh()` | the same read merged into memory; never rejects, never lowers a value |
 | `days()` | the merged days, for `activity.js` |
 | `record({ date, goal, correct })` | merge into memory synchronously, mirror to `localStorage`, then write (append or update); a failure parks the entry in the queue |
