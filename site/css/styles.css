@@ -224,6 +224,24 @@ button {
   opacity: 0;
 }
 
+/* Daily challenge (issue #109): the fade between two words covers
+   everything below the progress row as one unit — the card and these.
+   js/app.js sets `fading` on all of them together; Practice fades the card
+   only. */
+.options,
+.btn.next,
+.grades,
+.keys {
+  transition: opacity 150ms ease;
+}
+
+.options.fading,
+.btn.next.fading,
+.grades.fading,
+.keys.fading {
+  opacity: 0;
+}
+
 .card-center {
   flex: 1;
   display: flex;
@@ -285,6 +303,19 @@ button {
 
 .hint-web {
   display: none;
+}
+
+/* "NEW WORD" (issue #109, design/daily-challenge.md): the tag of a
+   never-reviewed word in the daily challenge. Caption style, at the top of
+   the card front inside the border, mirroring the reveal hint at the
+   bottom. */
+.tag {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
 }
 
 .divider {
@@ -1563,7 +1594,11 @@ button {
 
 /* Motion is optional: the app must feel complete without animations. */
 @media (prefers-reduced-motion: reduce) {
-  .card {
+  .card,
+  .options,
+  .btn.next,
+  .grades,
+  .keys {
     transition: none;
   }
 }
