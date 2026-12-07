@@ -478,7 +478,227 @@ button {
   display: none;
 }
 
-/* ---- home (design/home-screen.md) ---- */
+/* ---- home (issue #101/#108, design/home-screen.md) ---- */
+
+/* The Home column: everything on Home sits in it, top to bottom, with the
+   spacing of the spec set per element (no gap). Full width minus the
+   stage padding on mobile, 360px on web (media query below). */
+.home {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  /* A column taller than the stage scrolls with it and is never squeezed. */
+  flex-shrink: 0;
+}
+
+/* Screen title in the Caption style. */
+.home-title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+
+/* Streak block and day strip (design-system.md): count in the Display
+   style, the "DAY STREAK" label, seven 24px day marks with their weekday
+   letters. Filled by js/streakblock.js; not interactive. */
+.streak {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.streak-count {
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.streak-label {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.strip {
+  display: flex;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.day {
+  width: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.day .mark {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.day .wd {
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+/* Every state differs in shape or weight, never in tone alone: filled,
+   thin outline, no box (a 4px square), heavy outline. */
+.day.done .mark {
+  background: var(--ink);
+}
+
+.day.missed .mark {
+  border: 1px solid var(--muted);
+}
+
+.day.neutral .mark::after {
+  content: "";
+  width: 4px;
+  height: 4px;
+  background: var(--muted);
+}
+
+.day.open .mark {
+  border: 2px solid var(--ink);
+}
+
+.day.today .wd {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* First-time message, Small style: shown until the first finished
+   challenge. */
+.streak-msg {
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--muted);
+  margin-top: 12px;
+}
+
+/* Challenge button (design-system.md): the primary button in a taller,
+   two-line form. Solid while there is something to do; the done panel
+   keeps the footprint with a hairline border and is not a button. */
+.challenge {
+  width: 100%;
+  min-height: 72px;
+  margin-top: 24px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  position: relative;
+  flex: none;
+}
+
+.challenge.solid {
+  background: var(--ink);
+  color: var(--paper);
+  border: 1px solid var(--ink);
+  cursor: pointer;
+}
+
+.challenge.done {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+}
+
+.challenge-name {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.challenge-sub {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+
+.challenge.done .challenge-sub {
+  color: var(--muted);
+}
+
+/* Group label ("PRACTICE", Caption style) and the status line under it
+   (Note style). */
+.group-label {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 32px;
+}
+
+.home .status {
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+/* Button row (design-system.md): three equal outline buttons, 12px gaps. */
+.row3 {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.row3 .btn {
+  min-width: 0;
+}
+
+/* A disabled button of the row: regular weight on top of .btn.disabled. */
+.row3 .btn.disabled {
+  font-weight: 400;
+}
+
+/* A full-width button in the column (Import): the column is a vertical
+   flex container, so the button must not flex-grow. */
+.home .btn.wide {
+  flex: none;
+  width: 100%;
+  position: relative;
+}
+
+.home-import {
+  margin-top: 24px;
+}
+
+/* Under the row: the disabled button's caption, 8px below. */
+.home .btn-cap {
+  line-height: 1.4;
+  margin-top: 8px;
+}
+
+/* Shortcut captions: web only (media query below). */
+.home .key,
+.keys3 {
+  display: none;
+}
 
 .menu {
   display: flex;
@@ -507,10 +727,6 @@ button {
    (design-system "Secondary / outline button" disabled state). */
 .menu .btn.disabled {
   font-weight: 400;
-}
-
-.home-keys {
-  display: none; /* web only — see media query */
 }
 
 /* ---- onboarding (issue #76, design/onboarding.md) ---- */
@@ -1268,14 +1484,49 @@ button {
     font-size: 40px;
   }
 
-  .home-keys {
+  /* Home: a fixed 360px column; the streak count in the web Display size. */
+  .home {
+    width: 360px;
+  }
+
+  .streak-count {
+    font-size: 64px;
+  }
+
+  /* Printed shortcuts, Caption style: "enter" and "I" inside the left
+     edge of their buttons — paper on the solid button, muted on the
+     outline one — and F, C, L in a row 8px under the Practice buttons. */
+  .home .key {
     display: block;
+    position: absolute;
+    left: 16px;
     font-size: 14px;
     font-weight: 500;
-    color: var(--muted);
     letter-spacing: 0.08em;
     text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .home .solid .key {
+    color: var(--paper);
+  }
+
+  .keys3 {
+    display: flex;
+    gap: 12px;
+    width: 100%;
     margin-top: 8px;
+  }
+
+  .keys3 span {
+    flex: 1;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
   }
 
   .hint-mobile {
