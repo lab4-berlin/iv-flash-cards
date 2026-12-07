@@ -4,9 +4,11 @@
 // with only the Google side replaced:
 //   - js/config.js                          -> a stub client ID
 //   - accounts.google.com/gsi/client        -> a token client that hands
-//                                              out a dummy token
+//                                              out a dummy token, or
+//                                              refuses to (refuseToken)
 //   - Drive and Sheets REST calls           -> one in-memory spreadsheet
-//                                              and silent WAV clips
+//                                              per account and silent WAV
+//                                              clips
 // Nothing under site/ is modified or patched. An init script only OBSERVES
 // the page: every <audio> element, speechSynthesis, object URLs, keys and
 // clicks are logged with timestamps.
@@ -215,6 +217,10 @@ function copyTab(name, rows) {
   return rows.map((row) => row.map(cellText));
 }
 
+const DEFAULT_SHEET_ID = "stub-sheet";
+const DEFAULT_TOKEN = "stub-token";
+const DEFAULT_FOLDER_ID = "stub-folder";
+
 /**
  * One in-memory spreadsheet: the stubbed Google account of a check. Pass
  * the same sheet to two {@link openApp} calls for two devices.
@@ -224,7 +230,14 @@ function copyTab(name, rows) {
  * {@link VOCABULARY}, `Settings` the header and `learning_language = es`,
  * `Activity` the header only.
  *
+ * `id` is the spreadsheet's ID, `"stub-sheet"` when left out. A second
+ * account is a sheet with an ID of its own (letters, digits, `-`, `_`);
+ * {@link useAccount} signs it in on a device.
+ *
  * The returned object:
+ * - `id`: the spreadsheet's ID.
+ * - `token`: the access token of this account: `"stub-token"` for the
+ *   default ID, `"stub-token-<id>"` for any other.
  * - `tabs`: `{ Words, Settings, Activity, … }`, the live cells (strings, as
  *   a read returns them); a missing tab is `null`. A check may edit them.
  * - `writes`: every write that was applied, in order, as
@@ -240,12 +253,16 @@ function copyTab(name, rows) {
  *   `delay[id] = ms` delays one clip; `fail[id] = true` (or a status) fails
  *   it.
  *
- * @param {{ words?: any[][]|null, settings?: any[][]|null, activity?: any[][]|null }} [tabs]
+ * @param {{ words?: any[][]|null, settings?: any[][]|null, activity?: any[][]|null, id?: string }} [tabs]
  */
-export function createSheet({ words: wordsTab, settings, activity } = {}) {
+export function createSheet({ words: wordsTab, settings, activity, id = DEFAULT_SHEET_ID } = {}) {
+  if (typeof id !== "string" || !/^[A-Za-z0-9_-]+$/.test(id)) {
+    throw new TypeError("createSheet(): `id` must be a spreadsheet ID of letters, digits, \"-\" and \"_\"");
+  }
   let failing = null;
   return {
-    id: "stub-sheet",
+    id,
+    token: id === DEFAULT_SHEET_ID ? DEFAULT_TOKEN : `${DEFAULT_TOKEN}-${id}`,
     tabs: {
       Words: copyTab("words", wordsTab === undefined ? words() : wordsTab),
       Settings: copyTab("settings", settings === undefined ? [SETTINGS_HEADER, ["learning_language", "es"]] : settings),
@@ -407,18 +424,34 @@ export function clipLength(sheet, id) {
 
 // ================================================================== the stubs
 
-const TOKEN = "stub-token";
 const SPREADSHEET_MIME = "application/vnd.google-apps.spreadsheet";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
 
 const CONFIG_STUB = 'export const CLIENT_ID = "stub-client-id";\n';
 
+// The page-side name of the question "what does this token request get?".
+// openApp answers it per device (see `refuseToken` and `useAccount`).
+const TOKEN_ANSWER = "__tokenAnswer";
+
+// The device is asked at the moment of the request, so the switches count
+// as they are then. The answer is delivered by a timer, as before: a check
+// that stops the clock holds the answer back.
 const GIS_STUB = `
   window.google = { accounts: { oauth2: { initTokenClient(config) {
     return {
       callback: config.callback,
+      error_callback: config.error_callback,
       requestAccessToken() {
-        setTimeout(() => this.callback({ access_token: "${TOKEN}", expires_in: 3600 }), 0);
+        const asked = window.${TOKEN_ANSWER}();
+        setTimeout(async () => {
+          const { token } = await asked;
+          if (token === null) {
+            // What auth.js handles for a popup the browser blocked.
+            this.error_callback?.({ type: "popup_failed_to_open" });
+          } else {
+            this.callback({ access_token: token, expires_in: 3600 });
+          }
+        }, 0);
       },
     };
   } } } };
@@ -455,30 +488,49 @@ function parseJson(text) {
 }
 
 /**
- * Decide what a request is. Returns `{ target, unknown }` for a request the
- * stub has no answer for, else `{ target, write, open, run }`:
- * `target` names the request in logs (the A1 range for a values call),
- * `write` marks the calls the failure switch applies to, `open` the one
- * call that needs no token, and `run()` produces the answer.
+ * Decide what a request is. Returns `{ sheet, target, unknown }` for a
+ * request the stub has no answer for, else
+ * `{ sheet, target, write, open, notFound, run }`:
+ * `sheet` is the account the request went to (and whose `requests` list
+ * it), `target` names the request in logs (the A1 range for a values
+ * call), `write` marks the calls the failure switch applies to, `open` the
+ * one call that needs no token, `notFound` is the message for a caller
+ * whose token belongs to another account, and `run()` produces the answer.
+ *
+ * `caller` is the account of the request's token, or `null`. A request
+ * that names no spreadsheet and no clip belongs to the caller; without
+ * one, to the account the device is set to.
  */
-function plan(sheet, method, url, bodyText) {
+function plan(state, caller, method, url, bodyText) {
+  const home = caller ?? state.account;
   if (url.href === "https://accounts.google.com/gsi/client" && method === "GET") {
-    return { target: "sign-in script", open: true, run: () => ({ status: 200, script: GIS_STUB }) };
+    return { sheet: home, target: "sign-in script", open: true, run: () => ({ status: 200, script: GIS_STUB }) };
   }
-  if (url.hostname === "www.googleapis.com") return planDrive(sheet, method, url);
-  if (url.hostname === "sheets.googleapis.com") return planSheets(sheet, method, url, bodyText);
-  return { target: url.href, unknown: "not a Google endpoint the app uses" };
+  if (url.hostname === "www.googleapis.com") return planDrive(state, home, method, url);
+  if (url.hostname === "sheets.googleapis.com") {
+    const named = /^\/v4\/spreadsheets\/([^/:]+)(.*)$/.exec(url.pathname);
+    const sheet = named ? state.accounts.find((account) => account.id === named[1]) : undefined;
+    if (!sheet) {
+      return { sheet: home, target: `Sheets ${safeDecode(url.pathname)}${safeDecode(url.search)}`, unknown: "not the spreadsheet of an account on this device" };
+    }
+    return { sheet, notFound: "Requested entity was not found.", ...planSheets(sheet, named[2], method, url, bodyText) };
+  }
+  return { sheet: home, target: url.href, unknown: "not a Google endpoint the app uses" };
 }
 
-function planDrive(sheet, method, url) {
+function planDrive(state, home, method, url) {
   const clip = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
   if (method === "GET" && clip && url.searchParams.get("alt") === "media") {
     const id = safeDecode(clip[1]);
     const target = `Drive clip ${id}`;
+    // A clip belongs to the sheet that names it: the caller's own first.
+    const sheet = [home, ...state.accounts].find((account) => clipLengths(account).has(id));
+    if (!sheet) return { sheet: home, target, unknown: "no cell of Words!M:P holds this clip ID" };
     const ms = clipLengths(sheet).get(id);
-    if (ms === undefined) return { target, unknown: "no cell of Words!M:P holds this clip ID" };
     return {
+      sheet,
       target,
+      notFound: `File not found: ${id}.`,
       run: async () => {
         sheet.clips.fetched.push(id);
         if (sheet.clips.delay[id]) await sleep(sheet.clips.delay[id]);
@@ -490,20 +542,22 @@ function planDrive(sheet, method, url) {
   }
   if (method === "GET" && url.pathname === "/drive/v3/files") {
     const mime = /mimeType='([^']+)'/.exec(url.searchParams.get("q") ?? "")?.[1];
+    // Discovery finds what the account of the token owns.
     const found = (id) => ok({ files: [{ id, createdTime: "2026-01-01T00:00:00.000Z" }] });
-    if (mime === SPREADSHEET_MIME) return { target: "Drive files (spreadsheet)", run: () => found(sheet.id) };
-    if (mime === FOLDER_MIME) return { target: "Drive files (folder)", run: () => found("stub-folder") };
+    if (mime === SPREADSHEET_MIME) return { sheet: home, target: "Drive files (spreadsheet)", run: () => found(home.id) };
+    if (mime === FOLDER_MIME) {
+      const folder = home.id === DEFAULT_SHEET_ID ? DEFAULT_FOLDER_ID : `${DEFAULT_FOLDER_ID}-${home.id}`;
+      return { sheet: home, target: "Drive files (folder)", run: () => found(folder) };
+    }
   }
-  return { target: `Drive ${safeDecode(url.pathname)}${safeDecode(url.search)}`, unknown: "only discovery and clip downloads are stubbed" };
+  return { sheet: home, target: `Drive ${safeDecode(url.pathname)}${safeDecode(url.search)}`, unknown: "only discovery and clip downloads are stubbed" };
 }
 
-function planSheets(sheet, method, url, bodyText) {
-  const prefix = `/v4/spreadsheets/${sheet.id}`;
+/** A call on the spreadsheet of `sheet`; `rest` is the path after its ID. */
+function planSheets(sheet, rest, method, url, bodyText) {
   const params = Object.fromEntries(url.searchParams);
   const body = parseJson(bodyText);
   const other = (reason) => ({ target: `Sheets ${safeDecode(url.pathname)}${safeDecode(url.search)}`, unknown: reason });
-  if (!url.pathname.startsWith(prefix)) return other("not the stub spreadsheet");
-  const rest = url.pathname.slice(prefix.length);
 
   // ---- :batchUpdate — addSheet only
   if (rest === ":batchUpdate" && method === "POST") {
@@ -638,11 +692,15 @@ function planSheets(sheet, method, url, bodyText) {
 
 /** Answer one request to anything that is not the served origin. */
 async function answer(route, state) {
-  const { sheet, errors } = state;
+  const { errors } = state;
   const request = route.request();
   const method = request.method();
   const url = new URL(request.url());
-  const step = plan(sheet, method, url, request.postData());
+  // The stub answers by token: whose it is decides what the call may see.
+  const authorization = await request.headerValue("authorization");
+  const caller = state.accounts.find((account) => authorization === `Bearer ${account.token}`) ?? null;
+  const step = plan(state, caller, method, url, request.postData());
+  const { sheet } = step;
   const log = (status) => sheet.requests.push({ method, target: step.target, status });
   const reply = ({ status, json, script, wav: clip }) => {
     if (script !== undefined) return route.fulfill({ status, headers: CORS, contentType: "text/javascript", body: script });
@@ -667,9 +725,15 @@ async function answer(route, state) {
   }
 
   // Google refuses a call without a valid access token.
-  if (!step.open && (await request.headerValue("authorization")) !== `Bearer ${TOKEN}`) {
+  if (!step.open && caller === null) {
     log(401);
     return reply(googleError(401, "Request had invalid authentication credentials."));
+  }
+
+  // A file of another account does not exist for this caller.
+  if (!step.open && sheet !== caller) {
+    log(404);
+    return reply(googleError(404, step.notFound));
   }
 
   if (step.write && sheet.failing !== null) {
@@ -796,8 +860,63 @@ function observer({ sizeToId, noVoices }) {
 
 // ==================================================================== openApp
 
-/** What openApp set up in a context: `{ origin, sheet, errors, offline }`. */
+/**
+ * What openApp set up in a context, the device:
+ * `{ origin, sheet, accounts, account, refuseToken, errors, offline }`.
+ * `sheet` is the account the device was opened with, `accounts` every
+ * account it has been told about, `account` the one the next token request
+ * is for.
+ */
 const contexts = new WeakMap();
+
+function device(context, caller) {
+  const state = contexts.get(context);
+  if (!state) throw new Error(`${caller}(): \`context\` must come from an openApp() call`);
+  return state;
+}
+
+/**
+ * The switch for a token that cannot be had, for one device (a `context`
+ * from {@link openApp}): the Google session has ended, or the browser
+ * blocked the popup. While it is on, a token request on that device gets
+ * no token: the token client calls
+ * `error_callback({ type: "popup_failed_to_open" })` and not `callback`.
+ * `refuseToken(context, false)` lets token requests succeed again.
+ *
+ * It can be changed while the page is open. To have it on before the app
+ * starts, pass `refuseToken: true` to `openApp`. A token the app already
+ * holds stays valid until its hour is over.
+ */
+export function refuseToken(context, on = true) {
+  device(context, "refuseToken").refuseToken = Boolean(on);
+}
+
+/**
+ * The switch for the account of one device: from now on a token request on
+ * that device is for the account of `sheet` (from {@link createSheet},
+ * with an `id` of its own). It can be changed while the page is open; the
+ * token the app already holds stays the one it got.
+ *
+ * A device knows the account it was opened with and every account named
+ * here, from that call on. The stub answers by token: a token of an
+ * account the device does not know is a 401; a call with one account's
+ * token on the spreadsheet or on a clip of another is a 404.
+ */
+export function useAccount(context, sheet) {
+  const state = device(context, "useAccount");
+  if (!state.accounts.includes(sheet)) {
+    if (typeof sheet?.id !== "string" || typeof sheet?.token !== "string") {
+      throw new TypeError("useAccount(): pass a sheet from createSheet()");
+    }
+    if (state.accounts.some((known) => known.id === sheet.id)) {
+      throw new Error(
+        `useAccount(): this device already has another account with the spreadsheet "${sheet.id}" — give the second one its own: createSheet({ id: "…" })`,
+      );
+    }
+    state.accounts.push(sheet);
+  }
+  state.account = sheet;
+}
 
 // Screens the app only passes through while it starts.
 const PASSING = ["?", "loading", "onboard-setup"];
@@ -813,7 +932,12 @@ const PASSING = ["?", "loading", "onboard-setup"];
  * another tab on that device (same `localStorage`, sheet and clock).
  *
  * - `origin`: from {@link serve}.
- * - `sheet`: from {@link createSheet}; a default sheet when left out.
+ * - `sheet`: from {@link createSheet}; a default sheet when left out. It
+ *   is the account that is signed in on the device, until
+ *   {@link useAccount} names another.
+ * - `refuseToken`: `true` starts with token requests refused, so the first
+ *   silent request of the app fails ({@link refuseToken}). Together with
+ *   `context` it sets the switch of that device.
  * - `viewport`: default 1024x768.
  * - `now`: the page's date and time at the start (a `Date`, a timestamp or
  *   a string such as `"2026-12-06T10:00:00"`, local time). Installs the
@@ -826,16 +950,19 @@ const PASSING = ["?", "loading", "onboard-setup"];
  *   collects, for the whole context: page errors, `console.error`, failed
  *   loads from the served origin, and requests the stub did not know.
  *   Google calls the stub refused on purpose (a missing tab, the failure
- *   switch, offline) are not errors.
+ *   switch, another account's file, offline) are not errors. `sheet` is
+ *   the account the device was opened with.
  */
-export async function openApp(browser, { origin, sheet, viewport = { width: 1024, height: 768 }, now, noVoices = false, context } = {}) {
+export async function openApp(browser, { origin, sheet, viewport = { width: 1024, height: 768 }, now, noVoices = false, refuseToken: refused, context } = {}) {
   let state = context ? contexts.get(context) : undefined;
   if (context && !state) throw new Error("openApp(): `context` must come from an earlier openApp() call");
   if (state && sheet && sheet !== state.sheet) throw new Error("openApp(): this context already uses another sheet");
+  if (state && refused !== undefined) state.refuseToken = Boolean(refused);
 
   if (!state) {
     if (!origin) throw new Error("openApp(): `origin` is required — pass the one from serve()");
-    state = { origin, sheet: sheet ?? createSheet(), errors: [], offline: false };
+    const first = sheet ?? createSheet();
+    state = { origin, sheet: first, accounts: [first], account: first, refuseToken: Boolean(refused), errors: [], offline: false };
     context = await browser.newContext({ viewport });
     contexts.set(context, state);
     // A step that cannot be done fails after 10 s, not after the driver's 30.
@@ -851,8 +978,12 @@ export async function openApp(browser, { origin, sheet, viewport = { width: 1024
 
     if (now !== undefined) await context.clock.install({ time: now });
 
+    // The audio log names clips after the sheet the device was opened with.
     const sizeToId = Object.fromEntries([...clipLengths(state.sheet)].map(([id, ms]) => [wavSize(ms), id]));
     await context.addInitScript(observer, { sizeToId, noVoices });
+
+    // What the stubbed sign-in script asks for each token request.
+    await context.exposeBinding(TOKEN_ANSWER, () => ({ token: state.refuseToken ? null : state.account.token }));
 
     await context.route(`${origin}/js/config.js`, (route) =>
       state.offline ? route.abort("internetdisconnected") : route.fulfill({ contentType: "text/javascript", body: CONFIG_STUB }),
