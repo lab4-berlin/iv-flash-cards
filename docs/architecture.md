@@ -432,8 +432,10 @@ is written before the first `load()` of the visit.
    `G:L` write, as in Practice), then `challenge.answer(knewIt)`; a correct
    answer calls `activity.record(...)`. The review-audio moments of
    ADR-0009 are the same as in Practice. Challenge only: the counter is
-   `counterText`, answers are ignored for 300 ms after a word appears and
-   on key repeat, and the fade covers everything below the progress row.
+   `counterText`; answers are ignored for 300 ms after a word appears; a
+   held key (`event.repeat`) neither answers nor reveals a card, while a
+   new press of `Space` reveals at once; and the fade covers everything
+   below the progress row, between two words and on reveal.
 4. **Finish.** Before the finishing answer is recorded the session takes
    `streakBefore = streak(days, session.day)`; the finish screen renders
    the before state from it and the after state from memory, for

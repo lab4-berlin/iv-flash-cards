@@ -57,14 +57,25 @@ challenge; Practice cards do not get it.
   captions) is swapped as one unit with the standard 150 ms opacity fade.
   Nothing slides, grows or morphs from one format into the other, and no
   part of the old word stays visible beside the new one.
+- **The reveal of a card fades as the same unit.** The front fades out, then
+  the back, the grading row and its shortcut captions fade in together. In
+  Practice only the card fades and the grading row appears without a fade;
+  Practice keeps that. The reveal takes the same time in both.
 - Each format announces itself, so there is no "mode" label: a Card has its
   reveal hint, a question has its four options.
 - **No answer for the first 300 ms.** After a new word appears, option
-  buttons, grading buttons and their keys do nothing for 300 ms, and a held
-  key never answers. Reason: the two formats put different controls in the
-  same places. A second tap meant for "Knew it" could land on an option of
-  the next question, and the key `2` means "Knew it" on a card but "option 2"
-  on a question. Revealing a card, `✕` and the mute switch are not delayed.
+  buttons, grading buttons and their keys do nothing for 300 ms. Reason: the
+  two formats put different controls in the same places. A second tap meant
+  for "Knew it" could land on an option of the next question, and the key `2`
+  means "Knew it" on a card but "option 2" on a question. Revealing a card,
+  `✕` and the mute switch are not delayed.
+- **A held key never answers and never reveals a card.** A key that is still
+  down from an earlier press does not pick an option, grade a card or reveal
+  a card. Reason: `Space` starts the challenge on Home and is Next after a
+  question, and it also reveals a card. Held a moment too long, it would
+  turn the next Card over before the learner has tried to recall the word. A
+  new press of `Space` reveals at once, also in the first 300 ms of a word,
+  and so does a tap on the card.
 
 ### 3. The counter counts correct answers
 
@@ -115,7 +126,8 @@ counter reads "10 / 10" and "Next" leads to the finish screen. When it is
 
 Unchanged, per format: `Space` reveals a card, `1` / `←` and `2` / `→` grade
 it; `1`–`4` pick an option, `Space` / `Enter` is Next; `M` mutes. The
-captions under the buttons are the ones from Practice.
+captions under the buttons are the ones from Practice. A held key never
+answers and never reveals a card (§ 2).
 
 ## The finish screen
 
@@ -171,12 +183,24 @@ The one piece of motion #101 adds:
    was before this challenge, and today's mark still open.
 2. After 400 ms, in **one step**, the number is replaced by the new one and
    today's mark turns solid. Both use the standard 150 ms opacity fade, at
-   the same time.
-3. Nothing else moves. No counting through numbers, no scaling or bounce, no
-   confetti, no sound, no vibration.
+   the same time. The fade is the one a card uses: out, change, in.
+
+   | From the moment the screen opens | What happens |
+   |----------------------------------|--------------|
+   | 0 to 400 ms | The before state, unchanged |
+   | 400 to 550 ms | The count and today's mark fade out together |
+   | 550 ms | Both change while they are invisible |
+   | 550 to 700 ms | Both fade in together |
+
+   It is not a fade-in alone, which would cut the old number off, and not a
+   cross-fade, which would show two numbers at once.
+3. Nothing else moves. While the count and the mark are invisible their
+   places stay empty; the label, the other marks, the weekday letters and
+   the buttons stay where they are. No counting through numbers, no scaling
+   or bounce, no confetti, no sound, no vibration.
 
 - The buttons are there from the start and work at any moment; tapping Done
-  during the first 400 ms simply leaves.
+  during the first 400 ms, or during the step, simply leaves.
 - With reduced motion (`prefers-reduced-motion`), the screen opens in the
   after state. It is complete without the step: the title says what
   happened and the block shows the result.
@@ -197,6 +221,13 @@ The one piece of motion #101 adds:
 `Enter` or `Space` — Done. `F` / `C` / `L` — Cards / Choices / Listen, the
 same letters as on Home. Printed like on Home, in the Caption style (upper
 case): "ENTER" inside Done's left edge, the letters under the row.
+
+A held key does not leave the screen. After a last answer in Choices the
+screen is reached with Next, which is `Enter` or `Space`, the keys of Done.
+Held a moment too long, that key would pass the finish screen before the
+learner has seen it. So a key that is still down from an earlier press is
+neither Done nor a Practice mode. A new press works at any moment, including
+the first 400 ms.
 
 ## Saving and warnings
 
