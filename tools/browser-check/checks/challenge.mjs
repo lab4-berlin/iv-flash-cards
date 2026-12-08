@@ -36,6 +36,7 @@ import {
   take,
   sounds,
   audioState,
+  clipLength,
   checklist,
   SETTINGS_HEADER,
   ACTIVITY_HEADER,
@@ -932,6 +933,167 @@ await run("A held 2 does not answer the next question", async (open) => {
   const picked = await page.evaluate(() => [...document.querySelectorAll("#options .opt")].map((o) => o.classList.contains("correct") || o.classList.contains("wrong")));
   check("released and pressed again, 2 picks option 2", (await view(page)).answered && picked[1] === true, JSON.stringify(picked));
   await quiet(errors);
+});
+
+// ------------------------------------------------ a held key does not reveal
+
+/** Hold a key: a key-down, the repeat delay, then a repeat every `every`
+ *  ms until `total` ms have passed. The key stays down. These are key
+ *  events with the repeat flag, not a finger on a keyboard. */
+async function hold(page, key, { delay = 500, every = 33, total = 2000 } = {}) {
+  const from = Date.now();
+  await page.keyboard.down(key);
+  await sleep(delay);
+  while (Date.now() - from < total) {
+    await page.keyboard.down(key); // the key is down already: a repeat
+    await sleep(every);
+  }
+}
+
+/** Note every Space the page gets, after the app has handled it: whether
+ *  its default action (scrolling) was prevented, and where the page is. */
+const watchSpace = (page) =>
+  page.evaluate(() => {
+    window.__space = [];
+    // On window: the app's handler, on document, has run by then.
+    window.addEventListener("keydown", (e) => {
+      if (e.key !== " ") return;
+      window.__space.push({ t: performance.now(), repeat: e.repeat, prevented: e.defaultPrevented, scrolled: document.querySelector(".stage").scrollTop + window.scrollY });
+    });
+  });
+
+/**
+ * Space is pressed and held where it leads on to a Card — on Home, or on
+ * Next of a question. The checks both places share: the Card stays on its
+ * front, its word plays to the end, nothing is graded, the page does not
+ * scroll, and a new press reveals the Card.
+ */
+async function heldSpace(page, sheet, { where, counter, word = null }) {
+  await watchSpace(page);
+  await take(page);
+  const ears = listener(page);
+  const writes = sheet.writes.length;
+  const appearances = (await watched(page)).appeared.length;
+
+  await hold(page, "Space");
+  const shown = await view(page);
+  const w = await watched(page);
+  const spaces = await page.evaluate(() => window.__space);
+  const card = w.appeared.at(-1);
+  const repeats = spaces.filter((e) => e.repeat && e.t > card.t).map((e) => Math.round(e.t - card.t));
+  check(
+    `${where}: the press leads on to a Card — on its front, at ${counter}`,
+    w.appeared.length === appearances + 1 && !spaces[0].repeat && shown.format === "cards" && shown.screen === `card[${shown.word}]:front` && shown.counter === counter && (word === null || shown.word === word),
+    JSON.stringify(shown),
+  );
+  check(
+    `the key stays down and repeats ${repeats.length} times on the Card, up to ${repeats.at(-1)} ms after it appeared: the Card stays on its front`,
+    repeats.length >= 20 && repeats.at(-1) > 1200 && !shown.back && !shown.grades && shown.hint && shown.fading.length === 0,
+    JSON.stringify({ repeats: repeats.length, last: repeats.at(-1), back: shown.back, grades: shown.grades, fading: shown.fading }),
+  );
+  check(
+    "the page does not scroll: the default action of every Space was prevented",
+    spaces.every((e) => e.prevented && e.scrolled === 0),
+    JSON.stringify(spaces.filter((e) => !e.prevented || e.scrolled !== 0).slice(0, 3)),
+  );
+
+  // The word's clip: started when the Card appeared, and not cut off.
+  const [clip, phraseClip] = sheet.tabs.Words[wordRow(sheet, shown.word) - 1].slice(12, 14);
+  const ended = (e) => e.k === "audio" && e.n === 1 && e.ev === "ended" && e.clip === clip;
+  await until(async () => (await ears.pull()).some(ended), { timeout: 4000, what: "the word's clip to end" }).catch(() => {});
+  const log = await ears.pull();
+  const end = log.find(ended);
+  const cuts = log.filter((e) => e.k === "audio" && e.n === 1 && e.ev === "pause() cuts" && e.clip === clip);
+  check(
+    `its word plays to the end (${clip}, ${clipLength(sheet, clip)} ms), and nothing else is heard`,
+    same(sounds(log), [clip]) && Boolean(end) && cuts.length === 0 && Math.abs(end.at * 1000 - clipLength(sheet, clip)) < 100,
+    `${sounds(log).join(", ")}; ended at ${end?.at} s; ${cuts.length} cuts`,
+  );
+  const still = await view(page);
+  check(
+    "nothing was graded: the same Card on its front, the counter as it was, no write to the sheet",
+    still.screen === shown.screen && !still.back && still.counter === counter && sheet.writes.length === writes && (await watched(page)).appeared.length === appearances + 1,
+    `${still.screen} ${still.counter}; ${sheet.writes.slice(writes).map(line).join(", ")}`,
+  );
+
+  // The key is released: a new press is a reveal.
+  await page.keyboard.up("Space");
+  await page.keyboard.press("Space");
+  const press = (await page.evaluate(() => window.__space)).at(-1);
+  await page.waitForFunction(() => !document.getElementById("card-back").hidden).catch(() => {});
+  const after = Math.round((await page.evaluate(() => performance.now())) - press.t);
+  await revealed(page).catch(() => {});
+  const back = await view(page);
+  check(
+    `released and pressed again, Space reveals the Card: its back is there ${after} ms after the press`,
+    !press.repeat && press.prevented && back.screen === `card[${shown.word}]:back` && back.grades && after < 400,
+    `${back.screen}, ${after} ms`,
+  );
+  await until(async () => sounds(await ears.pull()).length >= 2, { what: "the phrase" }).catch(() => {});
+  check(`and its phrase plays (${phraseClip})`, same(sounds(await ears.pull()), [clip, phraseClip]), sounds(await ears.pull()).join(", "));
+}
+
+for (const [size, viewport] of SIZES) {
+  await run(`A held Space does not reveal the Card that follows (${size})`, async (open) => {
+    // On Home. Every word is new, so the first word is a Card.
+    const fromHome = createSheet({ words: words(NEW5.map((w) => fresh(w))) });
+    const first = await open({ sheet: fromHome, viewport });
+    await heldSpace(first.page, fromHome, { where: "Space held on Home", counter: "0 / 5" });
+    await quiet(first.errors);
+
+    // On Next of a question: "el gato" is asked, the Card "la casa" follows.
+    const fromNext = createSheet({ words: pair(), settings: goal(2) });
+    const T = translations(fromNext);
+    const second = await open({ sheet: fromNext, viewport });
+    await startWith(second.page, "choices");
+    await ready(second.page);
+    const question = await view(second.page);
+    await second.page.keyboard.press(String(question.options.indexOf(T[question.word]) + 1));
+    await second.page.waitForSelector("#btn-next:not([hidden])");
+    await until(() => fromNext.writes.filter(isWords).length === 1 && fromNext.writes.filter(isActivity).length === 1, { what: "the pick to be written" }).catch(() => {});
+    await heldSpace(second.page, fromNext, { where: "Space held on Next of a question", counter: "1 / 2", word: "la casa" });
+    await quiet(second.errors);
+  });
+}
+
+await run("A held Space: the challenge beside Practice", async (open) => {
+  // The same keys on two devices, Cards only: Space reveals a card and
+  // stays down, 2 grades it, and Space repeats on the card that follows.
+  const fixture = () => createSheet({ words: three() });
+  const practice = await open({ sheet: fixture(), viewport: WEB });
+  const challenge = await open({ sheet: fixture(), viewport: WEB });
+  await practice.page.click("#btn-cards");
+  await onCard(practice.page);
+  await start(challenge.page);
+  const after = {};
+  for (const [name, { page }] of [
+    ["Practice", practice],
+    ["the challenge", challenge],
+  ]) {
+    await ready(page);
+    await page.keyboard.down("Space"); // reveals the first card, and stays down
+    await revealed(page);
+    await ready(page);
+    await nextWord(page, () => page.keyboard.press("2"));
+    await settled(page);
+    const front = await view(page);
+    for (let i = 0; i < 10; i += 1) {
+      await page.keyboard.down("Space"); // a repeat
+      await sleep(33);
+    }
+    await sleep(2 * FADE_MS + 100);
+    after[name] = { front, now: await view(page), repeats: (await watched(page)).input.filter((e) => e.key === "Space" && e.repeat).length };
+    await page.keyboard.up("Space");
+  }
+  const { front, now, repeats } = after["the challenge"];
+  check(`the challenge: ${repeats} repeats on the second card leave it on its front`, repeats === 10 && !front.back && !now.back && !now.grades && now.word === front.word && now.counter === "1 / 3", JSON.stringify(now));
+  const was = after.Practice;
+  check(`Practice is as it was: there the repeat reveals the second card`, was.repeats === 10 && !was.front.back && was.now.back && was.now.grades && was.now.word === was.front.word, JSON.stringify(was.now));
+  await challenge.page.keyboard.press("Space");
+  await revealed(challenge.page).catch(() => {});
+  check("the challenge: a new press reveals it", (await view(challenge.page)).back && (await view(challenge.page)).grades);
+  await quiet(practice.errors);
+  await quiet(challenge.errors);
 });
 
 await run("Reveal is immediate; a grade inside the 300 ms is not taken", async (open) => {

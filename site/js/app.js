@@ -1462,8 +1462,10 @@ document.addEventListener("keydown", (event) => {
   // — it must not advance the card as well (same rule as Home).
   if (event.key === "Enter" && document.activeElement === els.btnMute) return;
 
-  // Challenge: a held key never answers (issue #109). The key that graded
-  // a card can be the digit of an option of the question that follows.
+  // Challenge: a held key never answers and never reveals (issue #109).
+  // The key that graded a card can be the digit of an option of the
+  // question that follows, and the Space that started the challenge or
+  // pressed Next would reveal the card that follows.
   const held = session.kind === "challenge" && event.repeat;
 
   // A question: 1–4 pick an option, Space/Enter advance after answering.
@@ -1479,8 +1481,8 @@ document.addEventListener("keydown", (event) => {
 
   // A card: Space = reveal, 1/← and 2/→ = grade.
   if (event.key === " ") {
-    event.preventDefault(); // don't scroll
-    reveal();
+    event.preventDefault(); // don't scroll, also while the key is held
+    if (!held) reveal();
   } else if (revealed && (event.key === "1" || event.key === "ArrowLeft")) {
     if (!held) onGrade(false);
   } else if (revealed && (event.key === "2" || event.key === "ArrowRight")) {
