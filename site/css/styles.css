@@ -731,6 +731,53 @@ button {
   display: none;
 }
 
+/* ---- challenge finish screen (issue #101/#110, design/daily-challenge.md) ---- */
+
+/* The screen is Home's column with Home's components (.home, .streak,
+   .group-label, .row3 …); only what it adds is here. It opens with the
+   standard 150ms fade. */
+.finish {
+  animation: finish-open 150ms ease;
+}
+
+@keyframes finish-open {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The message under the strip, Body style. */
+.finish-msg {
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 16px;
+}
+
+/* "Today is not saved yet": the end-of-session warning (.warn), 12px
+   under the message. */
+.finish-warn {
+  line-height: 1.4;
+  margin-top: 12px;
+}
+
+.finish-done {
+  margin-top: 24px;
+}
+
+/* The streak moment: the count and today's mark fade out together, change,
+   and fade back in (js/finishscreen.js sets .fading on the block). Nothing
+   else in the block has a transition, so nothing else moves. */
+.finish .streak-count,
+.finish .day.today .mark {
+  transition: opacity 150ms ease;
+}
+
+.finish .streak.fading .streak-count,
+.finish .streak.fading .day.today .mark {
+  opacity: 0;
+}
+
 .menu {
   display: flex;
   flex-direction: column;
@@ -1599,6 +1646,17 @@ button {
   .btn.next,
   .grades,
   .keys {
+    transition: none;
+  }
+
+  /* The finish screen opens at once, in its final state (finishscreen.js
+     skips the streak moment). */
+  .finish {
+    animation: none;
+  }
+
+  .finish .streak-count,
+  .finish .day.today .mark {
     transition: none;
   }
 }

@@ -8,12 +8,14 @@
 //
 // The scenarios run at 375x667 and at 1024x768.
 //
-// Things here that are not the real thing, and are said so in the output:
-// - Until #110 lands `showFinish()` returns Home, so "the finish screen
-//   follows" can only be seen as Home in its "done today" state.
-// - Which words are drawn and in which order is random. A scenario that
-//   needs a Card or a question first starts the challenge, looks, and
-//   leaves with ✕ until the draw fits.
+// The last answer of a challenge leads to the finish screen (#110), and Done
+// on it leads to Home. Here that screen is only what follows the session:
+// a scenario sees that it is on show, presses Done, and reads on Home what
+// the day has become. The screen itself is checked by checks/finish.mjs.
+//
+// Which words are drawn and in which order is random. A scenario that
+// needs a Card or a question first starts the challenge, looks, and
+// leaves with ✕ until the draw fits.
 //
 // The scenarios named "Practice as before" use nothing of the challenge, so
 // they also run against a checkout from before #109: that is how "as
@@ -229,7 +231,37 @@ function home(page) {
   });
 }
 
+/** What the finish screen shows of what this check looks at, read from the
+ *  page. */
+function finish(page) {
+  return page.evaluate(() => {
+    const $ = (id) => document.getElementById(id);
+    const shown = (el) => Boolean(el) && el.getClientRects().length > 0;
+    return {
+      screen: window.__screen(),
+      banner: shown($("banner")),
+      // Nothing of a session may be left on the finish screen.
+      session: ["progress", "card", "options", "btn-next", "grades", "keys"].filter((id) => shown($(id))),
+    };
+  });
+}
+
 const onHome = (page) => page.waitForFunction(() => window.__screen() === "home");
+const onFinish = (page) => page.waitForFunction(() => window.__screen() === "finish");
+/**
+ * The last answer of a challenge was given: the finish screen follows, and
+ * Done on it leads to Home. Waits for the finish screen, reads it, presses
+ * Done — `by`: "click" or a key — and waits for Home. Returns what the
+ * finish screen showed.
+ */
+async function doneToHome(page, { by = "click" } = {}) {
+  await onFinish(page);
+  const end = await finish(page);
+  if (by === "click") await page.click("#finish-done");
+  else await page.keyboard.press(by);
+  await onHome(page);
+  return end;
+}
 const onCard = (page) => page.waitForSelector("#card:not([hidden])");
 /** Runs in the page: no fade is running — no part is marked as fading and
  *  every part is opaque again. */
@@ -365,10 +397,14 @@ for (const [size, viewport] of SIZES) {
     check(`the wrong pick (${missedOld}) comes back later as a question`, again(missedOld)?.format === "choices" && again(missedOld).tag === null, order);
     check("both come back after the other words", seen.slice(10).every((s) => [missedNew, missedOld].includes(s.word)), order);
 
-    await onHome(page);
+    const end = await doneToHome(page, { by: size === "web" ? "Enter" : "click" });
     const after = await home(page);
-    check("the last answer ends the session: Home, done for today, streak 5", same(after.panel, ["✓ Daily challenge", "Done for today"]) && after.button === null && after.count === "5", JSON.stringify(after));
-    check("nothing of the session is left on Home", after.session.length === 0, after.session.join(", "));
+    check(
+      "the last answer ends the session: the finish screen — and after Done Home, done for today, streak 5",
+      end.screen === "finish" && same(after.panel, ["✓ Daily challenge", "Done for today"]) && after.button === null && after.count === "5",
+      JSON.stringify({ end, after }),
+    );
+    check("nothing of the session is left on the finish screen, or on Home", end.session.length === 0 && after.session.length === 0, [...end.session, ...after.session].join(", "));
     await quiet(errors);
   });
 }
@@ -580,8 +616,8 @@ await run("Fewer than 4 translations: the whole challenge is Cards", async (open
   check("the never-reviewed words carry the tag", firstOf("la casa").tag === "NEW WORD" && firstOf("el perro").tag === "NEW WORD", order);
   check("the reviewed words do not", ["el gato", "el libro", "la flor"].every((w) => firstOf(w).tag === null), order);
   check("a returning word has no tag, also the one that was new", againOf("la casa")?.tag === null && againOf("el gato")?.tag === null, order);
-  await onHome(page);
-  check("it ends on Home, done for today", same((await home(page)).panel, ["✓ Daily challenge", "Done for today"]));
+  const end = await doneToHome(page);
+  check("it ends on the finish screen — and after Done Home, done for today", end.screen === "finish" && same((await home(page)).panel, ["✓ Daily challenge", "Done for today"]));
   await quiet(errors);
 });
 
@@ -637,7 +673,7 @@ for (const [size, viewport] of SIZES) {
     check("on a question the counter changes at the pick, while the feedback is on screen", questions.length > 0 && questions.every((a) => a.ms !== null && a.ms < 50), JSON.stringify(questions));
     check(`on a card it changes together with the next word (${FADE_MS} ms later)`, cards.length > 0 && cards.every((a) => a.withNext === true && a.ms >= FADE_MS - 20), JSON.stringify(cards));
 
-    await onHome(page);
+    await doneToHome(page);
     await quiet(errors);
   });
 }
@@ -686,9 +722,13 @@ for (const [how, act] of [
     await until(() => dayRow(sheet)?.[3] === "1", { what: "the finished day to be written" }).catch(() => {});
     check("the day is written as done at the pick, not at Next", same(dayRow(sheet), [TODAY, "1", "1", "1"]), JSON.stringify(dayRow(sheet)));
     await act(page);
-    await onHome(page).catch(() => {});
+    const end = await doneToHome(page).catch(() => null);
     const after = await home(page);
-    check(`${how}: Home, done for today, streak 5`, after.screen === "home" && same(after.panel, ["✓ Daily challenge", "Done for today"]) && after.count === "5", JSON.stringify(after));
+    check(
+      `${how}: the finish screen — and after Done Home, done for today, streak 5`,
+      end?.screen === "finish" && after.screen === "home" && same(after.panel, ["✓ Daily challenge", "Done for today"]) && after.count === "5",
+      JSON.stringify({ end, after }),
+    );
     await quiet(errors);
   });
 }
@@ -744,7 +784,7 @@ await run("✕ at 4 correct, and Continue", async (open) => {
   check("and Enter continues at 4 / 10", (await view(page)).counter === "4 / 10", (await view(page)).counter);
   const rest = await play(page, T);
   check("six more right answers finish it", rest.length === 6, String(rest.length));
-  await onHome(page);
+  await doneToHome(page);
   await until(() => dayRow(sheet)?.[3] === "1", { what: "the finished day to be written" }).catch(() => {});
   check("the row for today now reads: goal 10, correct 10, done 1", same(dayRow(sheet), [TODAY, "10", "10", "1"]), JSON.stringify(dayRow(sheet)));
   check("there is one row for today", sheet.tabs.Activity.filter((row) => row[0] === TODAY).length === 1);
@@ -758,9 +798,15 @@ await run("Finishing the day", async (open) => {
   check("before: streak 4, today open", (await home(page)).count === "4" && (await home(page)).today.includes("open"), JSON.stringify(await home(page)));
   await start(page, "Space");
   await play(page, T);
-  await onHome(page);
+  // Done by its key: no button has the focus when Enter and Space are
+  // pressed on Home below.
+  const end = await doneToHome(page, { by: "Enter" });
   const after = await home(page);
-  check("after the tenth right answer: Home shows done today — the panel, no button", same(after.panel, ["✓ Daily challenge", "Done for today"]) && after.button === null, JSON.stringify(after));
+  check(
+    "after the tenth right answer: the finish screen — and after Done Home shows done today: the panel, no button",
+    end.screen === "finish" && same(after.panel, ["✓ Daily challenge", "Done for today"]) && after.button === null,
+    JSON.stringify({ end, after }),
+  );
   check("the streak went up to 5 and today's mark is done, before anything is read again", after.count === "5" && after.today.includes("done"), JSON.stringify(after));
   await until(() => dayRow(sheet)?.[3] === "1", { what: "the finished day to be written" }).catch(() => {});
   const dayWrites = sheet.writes.filter(isActivity);
@@ -801,8 +847,14 @@ await run("A vocabulary of 3 words", async (open) => {
   await tapCard(page);
   await revealed(page);
   await page.click("#btn-right");
-  const at = await home(page); // read at once, with no wait
-  check('the third "Knew it" finishes the day: Home follows directly, done for today', at.screen === "home" && same(at.panel, ["✓ Daily challenge", "Done for today"]) && at.session.length === 0, JSON.stringify(at));
+  const end = await finish(page); // read at once, with no wait
+  if (end.screen === "finish") await doneToHome(page);
+  const at = await home(page);
+  check(
+    'the third "Knew it" finishes the day: the finish screen follows directly — and after Done Home, done for today',
+    end.screen === "finish" && end.session.length === 0 && at.screen === "home" && same(at.panel, ["✓ Daily challenge", "Done for today"]) && at.session.length === 0,
+    JSON.stringify({ end, at }),
+  );
   check("all three were Cards (Choices is unavailable)", [one, two, before].every((s) => s.format === "cards"));
   await until(() => dayRow(sheet)?.[3] === "1", { what: "the finished day to be written" }).catch(() => {});
   check("today's row: goal 3, correct 3, done 1", same(dayRow(sheet), [TODAY, "3", "3", "1"]), JSON.stringify(dayRow(sheet)));
@@ -822,7 +874,7 @@ await run("A goal of 1", async (open) => {
   const shown = await view(page);
   check('a miss: 0 / 1 · 1 TO REPEAT, and the same word comes back as a question', shown.counter === "0 / 1 · 1 TO REPEAT" && shown.word === missed.word && shown.format === "choices" && shown.tag === null, JSON.stringify(shown));
   await play(page, T);
-  await onHome(page);
+  await doneToHome(page);
   check("the first right answer finishes the day", same((await home(page)).panel, ["✓ Daily challenge", "Done for today"]), JSON.stringify(await home(page)));
   await until(() => dayRow(sheet)?.[3] === "1", { what: "the finished day to be written" }).catch(() => {});
   check("today's row: goal 1, correct 1, done 1 — one write, an append", same(dayRow(sheet), [TODAY, "1", "1", "1"]) && sheet.writes.filter(isActivity).length === 1, JSON.stringify(dayRow(sheet)));
@@ -843,7 +895,7 @@ await run("Nothing due", async (open) => {
   check("the challenge starts and shows a word, 0 / 6", first.screen.startsWith("card[") && first.counter === "0 / 6", JSON.stringify(first));
   const seen = await play(page, T);
   check("it serves all six words, as questions (they were reviewed before)", seen.length === 6 && new Set(seen.map((s) => s.word)).size === 6 && seen.every((s) => s.format === "choices"), seen.map((s) => s.word).join(", "));
-  await onHome(page);
+  await doneToHome(page);
   check("and can be finished", same((await home(page)).panel, ["✓ Daily challenge", "Done for today"]));
   await until(() => sheet.writes.filter(isWords).length === 6, { what: "the six grades" }).catch(() => {});
   check("reviewing ahead is graded by the normal rules: interval 14 → 30, due 30 days from today", names.every((w) => same(stats(sheet, w), ["5", "5", "0", TODAY, "30", "2027-01-08"])), JSON.stringify(stats(sheet, names[0])));
@@ -1202,13 +1254,20 @@ await run("Two presses within the fade: no word is answered twice or skipped", a
   await other.page.keyboard.press(String(last.options.indexOf(T[last.word]) + 1));
   await other.page.waitForSelector("#btn-next:not([hidden])");
   check("the third right pick: 3 / 3, with the feedback", (await view(other.page)).counter === "3 / 3" && (await view(other.page)).answered, (await view(other.page)).counter);
+  await take(other.page); // the page's log from here on: the three presses
   await other.page.keyboard.press("Enter");
   await other.page.keyboard.press("Enter");
   await other.page.keyboard.press("Space");
   await onHome(other.page).catch(() => {});
   await sleep(300);
-  note("until #110 lands the finish screen is Home: a second finish cannot be told from the first by looking");
-  check("the last Next, pressed three times: Home, done for today, and nothing else started", same((await home(other.page)).panel, ["✓ Daily challenge", "Done for today"]) && (await screen(other.page)) === "home", JSON.stringify(await home(other.page)));
+  // The screen each press arrived on, before the app handled it.
+  const arrivedOn = (await take(other.page)).filter((e) => e.k === "input" && e.ev.startsWith("key ")).map((e) => e.screen);
+  note("the finish screen takes a new press as Done at any moment: the second press is Done there and the third arrives on Home. The writes below say that the day was finished once");
+  check(
+    "the last Next, pressed three times: the first leads on to the finish screen, the second is Done there, the third does nothing — Home, done for today, and nothing else started",
+    same(arrivedOn, [`card[${last.word}]:back`, "finish", "home"]) && same((await home(other.page)).panel, ["✓ Daily challenge", "Done for today"]) && (await screen(other.page)) === "home",
+    JSON.stringify({ arrivedOn, home: await home(other.page) }),
+  );
   await until(() => second.writes.filter(isActivity).length === 3, { what: "the day's writes" }).catch(() => {});
   await sleep(200);
   check("three grades and three writes of the day reached the sheet, no more", second.writes.filter(isWords).length === 3 && second.writes.filter(isActivity).length === 3, second.writes.map(line).join(", "));
@@ -1367,7 +1426,7 @@ await run("A sitting across midnight counts for the day it started", async (open
   await answer(page, T, true);
   await context.clock.setSystemTime("2026-12-10T00:03:00"); // the next day
   const rest = await play(page, T);
-  await onHome(page);
+  await doneToHome(page);
   await until(() => dayRow(sheet)?.[3] === "1", { what: "the finished day to be written" }).catch(() => {});
   check("the answers after midnight went to the row of the day the sitting started", rest.length === 2 && same(dayRow(sheet), [TODAY, "3", "3", "1"]) && dayRow(sheet, "2026-12-10") === null, JSON.stringify(sheet.tabs.Activity));
   await until(() => sheet.writes.filter(isWords).length === 3, { what: "three grades" }).catch(() => {});
@@ -1434,10 +1493,18 @@ for (const firstFormat of ["cards", "choices"]) {
         await page.keyboard.press("Space");
       }
     }
-    await onHome(page);
+    await onFinish(page);
+    await sleep(500);
+    const atFinish = await audioState(page);
+    await doneToHome(page);
     await sleep(500);
     const state = await audioState(page);
-    check("the day is finished: Home is silent, and nothing else was heard", state.screen === "home" && !state.playing && !state.speaking && same(await heard(), expected), `${JSON.stringify(state)} ${(await heard()).join(", ")}`);
+    const silent = (s) => !s.playing && !s.speaking;
+    check(
+      "the day is finished: the finish screen is silent, Home after Done is silent, and nothing else was heard",
+      atFinish.screen === "finish" && silent(atFinish) && state.screen === "home" && silent(state) && same(await heard(), expected),
+      `${JSON.stringify(atFinish)} ${JSON.stringify(state)} ${(await heard()).join(", ")}`,
+    );
     const startClick = (await ears.pull()).find((e) => e.k === "input" && e.ev === "click btn-challenge");
     const firstPlaying = (await ears.pull()).find((e) => e.k === "audio" && e.n === 1 && e.ev === "playing" && e.clip === CLIPS[order[0]][0]);
     check(`the first word started ${firstPlaying.t - startClick.t} ms after the tap on Home: Home had warmed its clip`, firstPlaying.t - startClick.t < 400 && sheet.clips.fetched.includes(CLIPS[order[0]][0]));
@@ -1469,7 +1536,7 @@ await run("Muted: the challenge is silent, speaker buttons still play", async (o
   await sleep(300);
   await take(page);
   await play(page, T);
-  await onHome(page);
+  await doneToHome(page);
   await sleep(500);
   const rest = sounds(await take(page));
   check("both words answered while muted: nothing was heard", rest.length === 0, rest.join(", "));
@@ -1542,10 +1609,14 @@ await run("Writes failing, then working again", async (open) => {
   const shown = await page.waitForSelector("#banner:not([hidden])", { timeout: 5000 }).then(() => true, () => false);
   check("the first answer cannot be saved: the banner shows, above the progress row", shown && (await view(page)).screen.startsWith("card["), JSON.stringify(await view(page)));
   const seen = [first, ...(await play(page, T, { miss: (v, s) => plan(v, [first, ...s]) }))];
-  await onHome(page);
+  const end = await doneToHome(page);
   const after = await home(page);
-  check("answers keep working: five answers, and the day is finished on Home", seen.length === 5 && same(after.panel, ["✓ Daily challenge", "Done for today"]) && after.count === "5", JSON.stringify(after));
-  check("the banner is still there on Home", after.banner);
+  check(
+    "answers keep working: five answers, the finish screen — and after Done the day is finished on Home",
+    seen.length === 5 && end.screen === "finish" && same(after.panel, ["✓ Daily challenge", "Done for today"]) && after.count === "5",
+    JSON.stringify({ end, after }),
+  );
+  check("the banner is still there on the finish screen, and on Home", end.banner && after.banner);
   check("nothing reached the sheet", sheet.writes.length === 0 && same(sheet.tabs.Words, before) && dayRow(sheet) === null, sheet.writes.map(line).join(", "));
   await until(async () => (await stored("iv-flash-cards.pending-activity.stub-sheet"))[0]?.correct === 4, { what: "the last write of the day to fail" }).catch(() => {});
   const pendingWords = await stored("iv-flash-cards.pending-writes");

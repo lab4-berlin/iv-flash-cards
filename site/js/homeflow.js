@@ -1,6 +1,8 @@
 // Home view logic (issue #108, design/home-screen.md). Pure module: maps
 // today's challenge status and the 7-day strip (activity.js) to the texts
-// Home shows and reads out. The DOM glue lives in app.js and streakblock.js.
+// Home shows and reads out, and to the two states of the streak block on
+// the challenge finish screen (issue #110). The DOM glue lives in app.js,
+// streakblock.js and finishscreen.js.
 
 const WEEKDAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -92,4 +94,40 @@ export function streakSentence(count, strip) {
   const head = `${count} day streak.`;
   if (parts.length === 0) return head;
   return `${head} Last ${strip.length} days: ${parts.join(", ")}.`;
+}
+
+/**
+ * The streak block of the challenge finish screen (issue #110,
+ * design/daily-challenge.md "The streak moment"): the state it ends in and
+ * the state it opens in, each as `{ count, strip }` for streakblock.js.
+ *
+ * - `after` — the streak as it is now: `count` and `strip` as given, the
+ *   results of activity.js `streak` and `strip` for the day the session
+ *   started on.
+ * - `before` — the streak as it was before this challenge: `streakBefore`
+ *   as the count, and the same strip with its last day "open". Null when
+ *   there is nothing to show first: `streakBefore` equals `count` (the day
+ *   was already finished, on another device), or is not a count at all.
+ *
+ * @param {object} finish
+ * @param {number} finish.count the streak now
+ * @param {{weekday: number, state: string}[]} finish.strip the strip now
+ * @param {number} finish.streakBefore the streak before the finishing answer
+ * @returns {{before: {count: number, strip: object[]} | null,
+ *   after: {count: number, strip: object[]}}}
+ */
+export function finishStreak({ count, strip, streakBefore }) {
+  const after = { count, strip };
+  const isCount = Number.isInteger(streakBefore) && streakBefore >= 0;
+  if (!isCount || streakBefore === count) return { before: null, after };
+  const last = strip.length - 1;
+  return {
+    before: {
+      count: streakBefore,
+      strip: strip.map((entry, index) =>
+        index === last ? { ...entry, state: "open" } : entry,
+      ),
+    },
+    after,
+  };
 }
