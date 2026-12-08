@@ -106,7 +106,13 @@ export async function ensureFolder(token) {
 
 let cachedSpreadsheetId = null;
 
-/** Forget the cached spreadsheet ID (used by tests). */
+/**
+ * Forget the cached spreadsheet ID, so the next {@link ensureSpreadsheet}
+ * looks for the spreadsheet again. The ID belongs to the account of the
+ * token it was found with, and a click on "Sign in with Google" can bring
+ * another account: app.js calls this after every such sign-in, before it
+ * resolves the spreadsheet (bug #123). Tests call it to start clean.
+ */
 export function resetSpreadsheetCache() {
   cachedSpreadsheetId = null;
 }
