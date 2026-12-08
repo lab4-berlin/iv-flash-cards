@@ -64,7 +64,13 @@ import * as speech from "./speech.js";
 import * as apikey from "./apikey.js";
 import { enrichWord, translatePhrase } from "./gemini.js";
 import { synthesize } from "./tts.js";
-import { ensureFolder, uploadClip, fetchClip, ensureSpreadsheet } from "./drive.js";
+import {
+  ensureFolder,
+  uploadClip,
+  fetchClip,
+  ensureSpreadsheet,
+  resetSpreadsheetCache,
+} from "./drive.js";
 import { createImporter } from "./importer.js";
 import { initImportScreen } from "./importscreen.js";
 import { createPlayer } from "./player.js";
@@ -1411,6 +1417,11 @@ els.btnSignin.addEventListener("click", async () => {
     // request it overlaps will never settle: don't hand it out again.
     silentRequest = null;
     await auth.requestToken(); // interactive popup — needs the user gesture
+    // The popup can bring another Google account, and the spreadsheet ID
+    // drive.js keeps belongs to the account it was found with (bug #123).
+    // Forget it, so begin() finds the spreadsheet of this token: the same
+    // one goes on, another one reloads the page there.
+    resetSpreadsheetCache();
     await begin(); // resolution + routing: a first sign-in starts onboarding
   } catch {
     els.signinHint.textContent = "Sign-in failed — try again.";
