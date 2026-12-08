@@ -9,11 +9,12 @@
 // The layout is compared with design/mockups/home.html: the mockup is
 // opened in the same Chrome and measured with the same code as the app.
 //
-// Two things here are not the real thing and are said so in the output:
-// - Chrome under the driver never reports a tab as hidden, so "Home comes
-//   to the front" is the check dispatching `visibilitychange` / `pageshow`.
-// - Until #109 lands `startChallenge()` does nothing, so Enter, Space and a
-//   click on the challenge button can only be seen to start nothing else.
+// One thing here is not the real thing and is said so in the output:
+// Chrome under the driver never reports a tab as hidden, so "Home comes to
+// the front" is the check dispatching `visibilitychange` / `pageshow`.
+//
+// What the challenge does once it has started is in checks/challenge.mjs
+// (issue #109).
 //
 // Exits non-zero when a check fails.
 
@@ -1132,19 +1133,28 @@ await run("Keyboard — F, C, L, I start what their buttons start", async (open)
 });
 
 await run("Keyboard — Enter and Space are the Daily challenge", async (open) => {
-  note("startChallenge() is a placeholder until #109: what can be seen here is that Enter and Space start nothing else");
   const sheet = createSheet({ words: vocabulary(1) });
   const { page, errors } = await open({ sheet, viewport: SHORT }); // the tallest Home: it scrolls
   const scrolled = () => page.evaluate(() => document.querySelector(".stage").scrollTop);
+  // The challenge of a one-word vocabulary: that word on a card, at 0 / 1.
+  const session = async () => `${await screen(page)} ${await page.textContent("#progress-count")}`;
   check("this Home is taller than the screen", await page.evaluate(() => document.querySelector(".stage").scrollHeight > document.querySelector(".stage").clientHeight));
   for (const key of ["Enter", "Space"]) {
     await page.keyboard.press(key);
+    await page.waitForSelector("#card:not([hidden])").catch(() => {});
     await sleep(200);
-    check(`${key} on Home (not started): no Cards session starts, Home stays and does not scroll`, (await screen(page)) === "home" && (await scrolled()) === 0, `${await screen(page)}, scrolled ${await scrolled()}px`);
+    check(`${key} on Home (not started) starts the challenge: its word at 0 / 1, and the card is not revealed by the same key`, (await session()) === "card[la casa]:front 0 / 1", await session());
+    await page.click("#btn-close");
+    check("✕ returns Home, which did not scroll", (await screen(page)) === "home" && (await scrolled()) === 0, `${await screen(page)}, scrolled ${await scrolled()}px`);
+    // The clicked ✕ is hidden now and still has the focus, until Chrome
+    // takes it away with the next frame. Home leaves Enter and Space to a
+    // focused button, so a key sent before that would start nothing.
+    await page.waitForFunction(() => document.activeElement === document.body);
   }
   await page.click("#btn-challenge");
-  await sleep(200);
-  check("a click on the challenge button: Home stays", (await screen(page)) === "home", await screen(page));
+  await page.waitForSelector("#card:not([hidden])").catch(() => {});
+  check("a click on the challenge button starts it too", (await session()) === "card[la casa]:front 0 / 1", await session());
+  await page.click("#btn-close");
   await quiet(errors);
 
   const doneSheet = createSheet({ words: vocabulary(), activity: activity(...WEEK, finished(TODAY)) });
@@ -1234,7 +1244,15 @@ await run("Practice from the new Home — Cards, Choices, Listen, Import", async
   const sheet = createSheet({ words: vocabulary(4), activity: activity(...WEEK) });
   const { page, errors } = await open({ sheet });
   await until(() => sheet.clips.fetched.length >= 2, { what: "Home to warm the first card" }).catch(() => {});
-  check("Home still warms the clips of the first card", same([...sheet.clips.fetched].sort(), ["p1", "w1"]), sheet.clips.fetched.join(","));
+  await sleep(300);
+  // Since #109 Home also warms the first word of the challenge it drew,
+  // which is any of the four.
+  const warmed = [...sheet.clips.fetched];
+  check(
+    "Home still warms the clips of the first card — and those of the challenge's first word, each once",
+    warmed.includes("w1") && warmed.includes("p1") && warmed.every((id) => /^[wp][1-4]$/.test(id)) && new Set(warmed).size === warmed.length && warmed.length <= 6,
+    warmed.join(","),
+  );
 
   // Cards: the whole due queue, to the end screen and back.
   await page.click("#btn-cards");
