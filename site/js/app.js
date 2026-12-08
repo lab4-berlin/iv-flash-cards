@@ -352,6 +352,14 @@ function showState(name) {
     els.options.hidden = true;
     els.btnNext.hidden = true;
   }
+  // A click leaves the keyboard focus on its button, and the button is
+  // hidden with its screen. The browser takes the focus away from a hidden
+  // element only a moment later; an Enter before that would press the
+  // button again — Next in Choices would start the session anew (bug #132).
+  const focused = document.activeElement;
+  if (focused && focused !== document.body && focused.getClientRects().length === 0) {
+    focused.blur();
+  }
 }
 
 let fadeCount = 0; // fades started so far; tells the latest one
