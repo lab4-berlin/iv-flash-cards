@@ -542,7 +542,10 @@ scenario("What the page plays (the log kept from #102)");
 
   check("control: without a user gesture Chrome refuses to play", (await app.page.evaluate(() => window.__control)) === "NotAllowedError");
   await until(() => app.sheet.clips.fetched.length >= 2, { what: "Home to warm the first card" }).catch(() => {});
-  check("Home downloads the first card's clips", same([...app.sheet.clips.fetched].sort(), ["p1", "w1"]), app.sheet.clips.fetched.join(","));
+  // Since #109 Home also downloads the clips of the first word of the
+  // challenge it drew, which can be any word.
+  const warmed = app.sheet.clips.fetched;
+  check("Home downloads the first card's clips, each clip once", same(warmed.slice(0, 2), ["w1", "p1"]) && new Set(warmed).size === warmed.length, warmed.join(","));
 
   let entries = await after(app.page, () => app.page.click("#btn-cards"), playing("w1"));
   check("the log names the clip that started by its ID", same(sounds(entries), ["w1"]), fmt(entries));
