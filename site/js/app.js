@@ -46,7 +46,11 @@ import {
   requeue,
   nextDue,
 } from "./scheduler.js";
-import { createWriteQueue, createPendingQueue } from "./queue.js";
+import {
+  createWriteQueue,
+  createPendingQueue,
+  STORAGE_KEY as REVIEW_QUEUE_KEY,
+} from "./queue.js";
 import {
   DEFAULT_GOAL,
   parseGoal,
@@ -246,16 +250,33 @@ async function refreshAuth() {
 
 // ---------------------------------------------------------- write-back queue
 
-const writeQueue = createWriteQueue({
-  writeStats: async (entry) => {
-    const token = auth.getToken();
-    if (!token) {
-      throw Object.assign(new Error("Not signed in"), { status: 401 });
-    }
-    return writeStats(token, entry);
-  },
-  refreshAuth,
-});
+// What the review queue keeps on the device belongs to one spreadsheet
+// (#120): it is created in `begin()`, once the spreadsheet is known, under a
+// key that carries its ID. One queue per page load.
+let writeQueue = null;
+
+/** Create the review queue of the spreadsheet `id` and hook up the banner.
+ *  The unsuffixed key of before #120 is taken over by the first spreadsheet
+ *  that gets here — its entries do not say which account wrote them. */
+function createReviewQueue(id) {
+  writeQueue = createWriteQueue({
+    writeStats: async (entry) => {
+      const token = auth.getToken();
+      if (!token) {
+        throw Object.assign(new Error("Not signed in"), { status: 401 });
+      }
+      return writeStats(token, entry);
+    },
+    refreshAuth,
+    storageKey: `${REVIEW_QUEUE_KEY}.${id}`,
+    adoptKey: REVIEW_QUEUE_KEY,
+  });
+  // The Practice end screen's "N unsaved reviews" line counts reviews only.
+  writeQueue.onStatusChange(({ pendingCount }) => {
+    renderBanner();
+    renderDoneWarn(pendingCount);
+  });
+}
 
 // ------------------------------------------ day history (ADR-0010, #108)
 
@@ -306,20 +327,13 @@ function challengeStatus(today = localToday()) {
 
 /** Writes waiting in either pending queue: review stats and day history. */
 function pendingTotal() {
-  return writeQueue.pendingCount() + (activity?.pendingCount() ?? 0);
+  return (writeQueue?.pendingCount() ?? 0) + (activity?.pendingCount() ?? 0);
 }
 
 /** The sync banner is visible while either queue holds a write. */
 function renderBanner() {
   els.banner.hidden = pendingTotal() === 0;
 }
-
-// Subscribed here, below `activity`: the callback fires at once. The
-// Practice end screen's "N unsaved reviews" line counts reviews only.
-writeQueue.onStatusChange(({ pendingCount }) => {
-  renderBanner();
-  renderDoneWarn(pendingCount);
-});
 
 // ------------------------------------------------------------------- helpers
 
@@ -563,7 +577,7 @@ function renderDoneWarn(pendingCount) {
 function showDone() {
   const reviewed = session.knew + session.didnt;
   els.doneStats.textContent = `${reviewed} reviewed · ${session.knew} knew · ${session.didnt} didn't`;
-  renderDoneWarn(writeQueue.pendingCount());
+  renderDoneWarn(writeQueue?.pendingCount() ?? 0);
   session = null;
   reviewAudio.stop();
   showState("state-done");
@@ -1214,17 +1228,20 @@ async function begin() {
         onboard.showSettingUp();
       },
     });
-    // One day store per page load, and it belongs to one spreadsheet
-    // (#108): if this run resolved another one — another account signed
-    // in on the sign-in screen — the store in memory holds the other
-    // person's days. Start over instead of going on. The same ID again
-    // (Retry) keeps the store.
-    if (activity && activitySheetId !== id) {
+    // The day store and the review queue are one per page load, and each
+    // belongs to one spreadsheet (#108, #120): if this run resolved another
+    // one — another account signed in on the sign-in screen — what is in
+    // memory belongs to the other person (days, unsaved reviews). Start
+    // over instead of going on. The same ID again (Retry) keeps them.
+    if (activitySheetId !== null && activitySheetId !== id) {
       location.reload();
       return;
     }
     applySheetId(id);
-    if (!activity) createActivity(id);
+    if (!activity) {
+      createReviewQueue(id);
+      createActivity(id);
+    }
     await ensureTabs(token);
     headerEnsured = true; // ensureTabs starts with the Words header
     settings = await readSettings(token);
