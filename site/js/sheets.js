@@ -1,10 +1,14 @@
-// Google Sheets API v4 adapter (ADR-0001, ADR-0003, ADR-0005, ADR-0008).
+// Google Sheets API v4 adapter (ADR-0001, ADR-0003, ADR-0005, ADR-0008,
+// ADR-0010).
 // Reads `Words!A2:P`. Writes are scoped per concern: grading writes only
 // the app-owned stats block `G:L` of one row; audio-ref writes only `M:P`
 // of one row; the enrichment backfill (#28/#72) writes the single cells
 // `C{row}` and `D{row}`; import appends whole `A:P` rows at the bottom.
 // Grading never writes user text columns. On a completely blank sheet, `ensureHeader`
 // writes the header row to `A1:P1` once at startup (issue #56).
+//
+// The `Activity` tab (ADR-0010, one row per day) is read and written here
+// as raw row values; the mapping to days lives in activity.js.
 //
 // The spreadsheet ID is injected once at startup via `setSpreadsheetId`
 // (ADR-0008) — this module no longer imports it from config.js. Every
@@ -23,6 +27,11 @@ import {
 } from "./model.js";
 
 export { HEADER_ROW };
+
+const SETTINGS_HEADER = ["key", "value"];
+
+/** Header row of the `Activity` worksheet, `A1:D1` (ADR-0010 §1). */
+export const ACTIVITY_HEADER = ["date", "goal", "correct", "done"];
 
 const API_BASE = "https://sheets.googleapis.com/v4/spreadsheets";
 const FIRST_DATA_ROW = 2; // row 1 is the header
@@ -120,13 +129,49 @@ export async function ensureHeader(token) {
 }
 
 /**
- * Idempotently make sure the spreadsheet has both app tabs in shape
- * (supersedes {@link ensureHeader}, ADR-0008):
+ * Make sure one app-owned worksheet exists and has its header row: read
+ * the header range; a 400 means the tab is missing → add it via a
+ * `batchUpdate` `addSheet`, then write the header; a blank row 1 → write
+ * the header; any row-1 content → leave it.
+ * @param {string} token OAuth access token
+ * @param {string} title worksheet title, e.g. "Settings"
+ * @param {string} headerRange A1 range of the header row, e.g. "A1:B1"
+ * @param {string[]} header the header cells
+ */
+async function ensureAppTab(token, title, headerRange, header) {
+  const range = encodeURIComponent(`${title}!${headerRange}`);
+  let data;
+  try {
+    data = await request(token, "GET", range);
+  } catch (error) {
+    if (!(error instanceof SheetsError) || error.status !== 400) throw error;
+    // 400 = no such worksheet yet — add it, then write the header.
+    await sheetsFetch(
+      token,
+      `${API_BASE}/${requireSpreadsheetId()}:batchUpdate`,
+      "POST",
+      { requests: [{ addSheet: { properties: { title } } }] },
+      `addSheet ${title}`,
+    );
+    data = {};
+  }
+  if (!sheetNeedsHeader(data.values)) return;
+  await request(token, "PUT", `${range}?valueInputOption=RAW`, {
+    values: [header],
+  });
+}
+
+/**
+ * Idempotently make sure the spreadsheet has all app tabs in shape
+ * (supersedes {@link ensureHeader}, ADR-0008, ADR-0010), in this order:
  *
- * 1. the `Words` header `A1:P1` (exactly the ensureHeader behavior), and
- * 2. a `Settings` worksheet with the header `key | value` in `A1:B1` —
- *    added via a `batchUpdate` `addSheet` when the tab is missing (a
- *    values read of a missing tab is a 400).
+ * 1. the `Words` header `A1:P1` (exactly the ensureHeader behavior),
+ * 2. a `Settings` worksheet with the header `key | value` in `A1:B1`, and
+ * 3. an `Activity` worksheet with the header {@link ACTIVITY_HEADER} in
+ *    `A1:D1`.
+ *
+ * A missing `Settings` or `Activity` tab is added via a `batchUpdate`
+ * `addSheet` (a values read of a missing tab is a 400).
  *
  * Every step is check-then-write, so a retry after a mid-setup failure
  * completes the missing steps instead of duplicating anything — the
@@ -136,27 +181,8 @@ export async function ensureHeader(token) {
  */
 export async function ensureTabs(token) {
   await ensureHeader(token);
-
-  const range = encodeURIComponent("Settings!A1:B1");
-  let data;
-  try {
-    data = await request(token, "GET", range);
-  } catch (error) {
-    if (!(error instanceof SheetsError) || error.status !== 400) throw error;
-    // 400 = no Settings worksheet yet — add it, then write the header.
-    await sheetsFetch(
-      token,
-      `${API_BASE}/${requireSpreadsheetId()}:batchUpdate`,
-      "POST",
-      { requests: [{ addSheet: { properties: { title: "Settings" } } }] },
-      "addSheet Settings",
-    );
-    data = {};
-  }
-  if (!sheetNeedsHeader(data.values)) return;
-  await request(token, "PUT", `${range}?valueInputOption=RAW`, {
-    values: [["key", "value"]],
-  });
+  await ensureAppTab(token, "Settings", "A1:B1", SETTINGS_HEADER);
+  await ensureAppTab(token, "Activity", "A1:D1", ACTIVITY_HEADER);
 }
 
 /**
@@ -273,5 +299,74 @@ export async function writePhraseTranslation(token, word) {
   const range = encodeURIComponent(`Words!D${row}`);
   await request(token, "PUT", `${range}?valueInputOption=RAW`, {
     values: [[word.phraseTranslation ?? ""]],
+  });
+}
+
+/**
+ * Read all rows of `Activity!A2:D` as raw cell values (ADR-0010 §1). A
+ * missing `Activity` tab (a values read of it is a 400) means "no activity
+ * yet" and yields `[]` — not an error — like `readSettings`.
+ * @param {string} token OAuth access token
+ * @returns {Promise<string[][]>} one array per sheet row, in sheet order;
+ *   `[]` when there are no rows
+ * @throws {SheetsAuthError} on 401, {SheetsError} on other API failures
+ */
+export async function readActivityRows(token) {
+  const range = encodeURIComponent(`Activity!A${FIRST_DATA_ROW}:D`);
+  let data;
+  try {
+    data = await request(token, "GET", range);
+  } catch (error) {
+    if (error instanceof SheetsError && error.status === 400) return [];
+    throw error;
+  }
+  return data.values ?? [];
+}
+
+/**
+ * Append one day's row at the bottom of `Activity` via `values.append`
+ * with `INSERT_ROWS`, which never shifts existing row indices.
+ * @param {string} token OAuth access token
+ * @param {Array<string|number>} values the row's cells,
+ *   `[date, goal, correct, done]`
+ * @returns {Promise<number|null>} 1-based sheet row the values landed on
+ *   (from the API's `updatedRange`), or `null` when the API did not say
+ * @throws {SheetsAuthError} on 401, {SheetsError} on other API failures
+ */
+export async function appendActivityRow(token, values) {
+  const range = encodeURIComponent(`Activity!A${FIRST_DATA_ROW}:D`);
+  const data = await request(
+    token,
+    "POST",
+    `${range}:append?insertDataOption=INSERT_ROWS&valueInputOption=RAW`,
+    { values: [values] },
+  );
+  return firstRowOfRange(data.updates?.updatedRange);
+}
+
+/**
+ * Overwrite one day's row in `Activity`. The range follows the number of
+ * values: 3 values (`[date, goal, correct]`) write `A{row}:C{row}` and
+ * never touch column `D`; 4 values (with `done`) write `A{row}:D{row}`.
+ * Leaving `D` out of a 3-value write is what keeps a finished day
+ * finished when a device that is behind writes its counter (ADR-0010 §7).
+ * @param {string} token OAuth access token
+ * @param {number} rowIndex 1-based sheet row of the day
+ * @param {Array<string|number>} values 3 or 4 cells, see above
+ * @throws {Error} before any network call when `values` does not have 3
+ *   or 4 cells
+ * @throws {SheetsAuthError} on 401, {SheetsError} on other API failures
+ */
+export async function updateActivityRow(token, rowIndex, values) {
+  const count = Array.isArray(values) ? values.length : null;
+  const lastColumn = { 3: "C", 4: "D" }[count];
+  if (!lastColumn) {
+    throw new Error(
+      `sheets.js: updateActivityRow takes an array of 3 or 4 values, got ${count ?? typeof values}`,
+    );
+  }
+  const range = encodeURIComponent(`Activity!A${rowIndex}:${lastColumn}${rowIndex}`);
+  await request(token, "PUT", `${range}?valueInputOption=RAW`, {
+    values: [values],
   });
 }

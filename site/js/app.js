@@ -4,9 +4,19 @@
 // design/flashcard-review.md.
 //
 // States: loading → signin? → onboarding? → (empty | home) → reviewing →
-// done → home; Import (issue #37, importscreen.js) and Listen (issue #41,
-// listenscreen.js) are their own screens. Error screen on startup read
-// failure; sync banner driven by the queue.
+// done → home; Import (issue #37, importscreen.js), Listen (issue #41,
+// listenscreen.js) and the challenge finish screen (issue #110,
+// finishscreen.js) are their own screens. Error screen on startup read
+// failure; sync banner driven by the two pending queues.
+//
+// Home shows the streak and the Daily challenge (issue #101/#108,
+// ADR-0010): the day history lives in `activity` (activitystore.js), read
+// with the words at startup and again whenever Home comes to the front.
+//
+// A session is a Practice session (one mode, the due queue) or the daily
+// challenge (issue #109): the same two screens, with the format chosen per
+// word. The rules of the challenge are in dailyset.js and challenge.js;
+// this file only connects them to the screens.
 //
 // Startup resolves the user's sheet by discovery (ADR-0008, #76): config.js
 // keeps only the OAuth client ID.
@@ -23,6 +33,9 @@ import {
   writeAudioRefs,
   writePhrase,
   writePhraseTranslation,
+  readActivityRows,
+  appendActivityRow,
+  updateActivityRow,
 } from "./sheets.js";
 import { readSettings, writeLearningLanguage } from "./settings.js";
 import { forLanguage } from "./model.js";
@@ -33,13 +46,33 @@ import {
   requeue,
   nextDue,
 } from "./scheduler.js";
-import { createWriteQueue } from "./queue.js";
+import { createWriteQueue, createPendingQueue } from "./queue.js";
+import {
+  DEFAULT_GOAL,
+  parseGoal,
+  todayStatus,
+  streak,
+  strip,
+  everFinished,
+} from "./activity.js";
+import { createActivityStore, PENDING_KEY, MIRROR_KEY } from "./activitystore.js";
+import { challengeButton, finishStreak } from "./homeflow.js";
+import { selectDailySet, wordFormat } from "./dailyset.js";
+import { createChallenge, counterText } from "./challenge.js";
+import { renderStreakBlock } from "./streakblock.js";
+import { initFinishScreen } from "./finishscreen.js";
 import { choicesAvailable, buildQuestion } from "./distractors.js";
 import * as speech from "./speech.js";
 import * as apikey from "./apikey.js";
 import { enrichWord, translatePhrase } from "./gemini.js";
 import { synthesize } from "./tts.js";
-import { ensureFolder, uploadClip, fetchClip, ensureSpreadsheet } from "./drive.js";
+import {
+  ensureFolder,
+  uploadClip,
+  fetchClip,
+  ensureSpreadsheet,
+  resetSpreadsheetCache,
+} from "./drive.js";
 import { createImporter } from "./importer.js";
 import { initImportScreen } from "./importscreen.js";
 import { createPlayer } from "./player.js";
@@ -60,6 +93,7 @@ const els = {
   card: $("card"),
   cardFront: $("card-front"),
   cardBack: $("card-back"),
+  newTag: $("new-tag"),
   wordFront: $("word-front"),
   wordBack: $("word-back"),
   translation: $("translation"),
@@ -77,6 +111,14 @@ const els = {
   btnClose: $("btn-close"),
   btnMute: $("btn-mute"),
   linkSheet: $("link-sheet"),
+  homeStreak: $("home-streak"),
+  homeFirst: $("home-first"),
+  btnChallenge: $("btn-challenge"),
+  challengeLine1: $("challenge-line1"),
+  challengeLine2: $("challenge-line2"),
+  challengeDone: $("challenge-done"),
+  challengeDoneLine1: $("challenge-done-line1"),
+  challengeDoneLine2: $("challenge-done-line2"),
   homeStatus: $("home-status"),
   btnCards: $("btn-cards"),
   btnChoices: $("btn-choices"),
@@ -99,11 +141,16 @@ const els = {
 
 const optionButtons = [...els.options.querySelectorAll(".opt")];
 
+// Everything below the progress row. In a challenge the fade between two
+// words covers all of it as one unit (design/daily-challenge.md §2).
+const FADE_UNIT = [els.card, els.options, els.btnNext, els.grades, els.keys];
+
 const MESSAGE_STATES = [
   "state-loading",
   "state-signin",
   "state-error",
   "state-home",
+  "state-finish",
   "state-listen",
   "state-empty",
   "state-done",
@@ -115,6 +162,10 @@ const MESSAGE_STATES = [
 ];
 
 const FADE_MS = 150;
+
+// Challenge only: a word takes no answer for this long after it appeared
+// (design/daily-challenge.md §2).
+const ANSWER_DELAY_MS = 300;
 
 let words = []; // the loaded vocabulary; grading mutates its entries
 
@@ -132,11 +183,66 @@ function setLearningLanguage(code) {
   learningLanguage = code || "es";
   speech.setLanguage(learningLanguage);
 }
-let session = null; // { queue, today, knew, didnt, mode: "cards" | "choices" }
-let revealed = false; // classic: back face shown
+// The running session, or null:
+// - Practice:  { kind: "practice", mode: "cards" | "choices", queue, today,
+//                knew, didnt }
+// - challenge: { kind: "challenge", day, goal, challenge, choicesOk,
+//                answers, streakBefore } — `day` is taken once, at the
+//   start, and is the day of every grade and every `Activity` write of the
+//   sitting, also after midnight (ADR-0010 §8); `challenge` is the sitting
+//   of challenge.js.
+let session = null;
+// The format of the word on screen, set by renderWord: in Practice the
+// session's mode for every word, in a challenge chosen per word
+// (ADR-0010 §5).
+let format = "cards";
+let revealed = false; // card: back face shown
 let question = null; // choices: { word, options, correctIndex }
 let answered = false; // choices: an option was picked
+// Challenge only.
+let shownAt = 0; // when the word on screen appeared (performance.now())
+let leaving = false; // the word on screen was dismissed; the next is on its way
 let currentState = null; // the visible MESSAGE_STATES id, or "card"
+
+// ------------------------------------------------------------ access token
+
+// The one silent token request that is running, or null (bug #119).
+// auth.requestToken() replaces the token client's callback on every call,
+// so of two overlapping requests the first would never settle. Everything
+// that needs a token without a click therefore shares this one request:
+// freshToken() and the refreshAuth of both pending queues.
+let silentRequest = null;
+
+/** The silent token request that is already running, else a new one. */
+function silentToken() {
+  if (silentRequest === null) {
+    const request = auth.requestToken({ silent: true }).finally(() => {
+      if (silentRequest === request) silentRequest = null;
+    });
+    silentRequest = request;
+  }
+  return silentRequest;
+}
+
+/** A valid token: the one in memory, or a silently refreshed one when it
+ *  has run out (the OAuth token lives for an hour; an import run, an open
+ *  end screen or Home left overnight outlive it). Rejects when no token
+ *  can be had without a click. */
+async function freshToken() {
+  return auth.getToken() ?? silentToken();
+}
+
+/** The one silent re-auth attempt of a pending queue. It is called after
+ *  a 401, so it asks for a new token even when the one in memory still
+ *  looks valid. Resolves true when a fresh token is there. */
+async function refreshAuth() {
+  try {
+    await silentToken();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // ---------------------------------------------------------- write-back queue
 
@@ -148,18 +254,70 @@ const writeQueue = createWriteQueue({
     }
     return writeStats(token, entry);
   },
-  refreshAuth: async () => {
-    try {
-      await auth.requestToken({ silent: true });
-      return true;
-    } catch {
-      return false;
-    }
-  },
+  refreshAuth,
 });
 
+// ------------------------------------------ day history (ADR-0010, #108)
+
+// The days of the daily challenge: memory + every `Activity` read and
+// write (activitystore.js). Created in `begin()`, once the spreadsheet is
+// known, because what it keeps on the device (the mirror and the pending
+// queue) belongs to one spreadsheet. One store per page load.
+let activity = null;
+let activitySheetId = null; // the spreadsheet `activity` was created for
+
+// `Settings!daily_goal` (ADR-0010 §3): set in `begin()`, read again
+// whenever Home comes to the front. The app never writes it.
+let dailyGoal = DEFAULT_GOAL;
+
+/** Create the day store of the spreadsheet `id` and hook up the banner. */
+function createActivity(id) {
+  activitySheetId = id;
+  activity = createActivityStore({
+    sheet: {
+      readRows: async () => readActivityRows(await freshToken()),
+      appendRow: async (values) => appendActivityRow(await freshToken(), values),
+      updateRow: async (rowIndex, values) =>
+        updateActivityRow(await freshToken(), rowIndex, values),
+    },
+    createQueue: (write) =>
+      createPendingQueue({
+        storageKey: `${PENDING_KEY}.${id}`,
+        keyOf: (e) => e.date,
+        isEntry: (e) => typeof e?.date === "string",
+        write,
+        refreshAuth,
+      }),
+    mirrorKey: `${MIRROR_KEY}.${id}`,
+  });
+  activity.onStatusChange(renderBanner);
+}
+
+/** Today's challenge for Home and the session: `{ state, goal, correct }`
+ *  (activity.js `todayStatus`). */
+function challengeStatus(today = localToday()) {
+  return todayStatus(activity.days(), today, {
+    dailyGoal,
+    wordCount: words.length,
+  });
+}
+
+// ---------------------------------------------------------------- sync banner
+
+/** Writes waiting in either pending queue: review stats and day history. */
+function pendingTotal() {
+  return writeQueue.pendingCount() + (activity?.pendingCount() ?? 0);
+}
+
+/** The sync banner is visible while either queue holds a write. */
+function renderBanner() {
+  els.banner.hidden = pendingTotal() === 0;
+}
+
+// Subscribed here, below `activity`: the callback fires at once. The
+// Practice end screen's "N unsaved reviews" line counts reviews only.
 writeQueue.onStatusChange(({ pendingCount }) => {
-  els.banner.hidden = pendingCount === 0;
+  renderBanner();
   renderDoneWarn(pendingCount);
 });
 
@@ -194,37 +352,130 @@ function showState(name) {
     els.options.hidden = true;
     els.btnNext.hidden = true;
   }
+  // A click leaves the keyboard focus on its button, and the button is
+  // hidden with its screen. The browser takes the focus away from a hidden
+  // element only a moment later; an Enter before that would press the
+  // button again — Next in Choices would start the session anew (bug #132).
+  const focused = document.activeElement;
+  if (focused && focused !== document.body && focused.getClientRects().length === 0) {
+    focused.blur();
+  }
 }
+
+let fadeCount = 0; // fades started so far; tells the latest one
 
 /**
  * 150ms opacity fade on card reveal/advance (the only animation). The
  * update is dropped when the session it was scheduled for is gone by then
  * (✕ during the fade): a card must not render — or auto-play (#100) —
  * onto Home.
+ *
+ * In Practice the card fades. In a challenge everything below the progress
+ * row fades as one unit (issue #109): a Card and a question put different
+ * parts on screen, and no part of the old word may stay visible beside the
+ * new one.
  */
 function withFade(update) {
   const scheduledFor = session;
-  els.card.classList.add("fading");
+  const fade = ++fadeCount;
+
+  if (scheduledFor?.kind !== "challenge") {
+    els.card.classList.add("fading");
+    setTimeout(() => {
+      if (session === scheduledFor) update();
+      els.card.classList.remove("fading");
+    }, FADE_MS);
+    return;
+  }
+
+  for (const el of FADE_UNIT) el.classList.add("fading");
   setTimeout(() => {
-    if (session === scheduledFor) update();
-    els.card.classList.remove("fading");
+    if (session !== scheduledFor) {
+      // ✕ during the fade. The card stays with a later fade, if one runs.
+      for (const el of FADE_UNIT) {
+        if (el !== els.card || fade === fadeCount) el.classList.remove("fading");
+      }
+      return;
+    }
+    update();
+    if (fade !== fadeCount) return; // a later fade of this session ends it
+    // The unit comes back together, every part from 0 in the same frame:
+    // - This timer can come a frame before the fade-out is over. A part
+    //   caught on its way would turn back at once, ahead of the others —
+    //   so the fade-out is ended first.
+    // - A part the update has just put on screen was not displayed until
+    //   now. Reading the layout makes it start transparent.
+    for (const el of FADE_UNIT) {
+      for (const animation of el.getAnimations?.() ?? []) animation.finish();
+    }
+    void els.card.offsetWidth;
+    for (const el of FADE_UNIT) el.classList.remove("fading");
   }, FADE_MS);
 }
 
 // ------------------------------------------------------------------ rendering
 
+/**
+ * The word the session is at: the head of the Practice queue, or the
+ * current word of the challenge (null once it is finished). The one place
+ * the renderers, grading and audio take their word from.
+ */
+function currentWord() {
+  if (session.kind === "challenge") {
+    return session.challenge.current()?.word ?? null;
+  }
+  return session.queue[0];
+}
+
+/**
+ * Progress row. Practice: the position in the queue. Challenge: the words
+ * answered correctly out of today's goal, plus the words waiting to be
+ * repeated (challenge.js `counterText`); the bar is the same fraction.
+ */
 function renderProgress() {
+  if (session.kind === "challenge") {
+    const counter = session.challenge.counter();
+    els.progressCount.textContent = counterText(counter);
+    els.progressFill.style.width = `${(counter.correct / counter.goal) * 100}%`;
+    return;
+  }
   const graded = session.knew + session.didnt;
   const total = graded + session.queue.length;
   els.progressCount.textContent = `${graded + 1} / ${total}`;
   els.progressFill.style.width = `${(graded / total) * 100}%`;
 }
 
-/** Render the front of the current card (classic mode). */
-function renderCard() {
-  const word = session.queue[0];
+/**
+ * Show the word the session is at, in its format. Practice: the session's
+ * mode. Challenge: dailyset.js `wordFormat` decides per word — Card or
+ * Choices, and whether the card carries the "NEW WORD" tag.
+ */
+function renderWord() {
+  const word = currentWord();
+  let newTag = false;
+  if (session.kind === "challenge") {
+    const { returning } = session.challenge.current();
+    ({ format, newTag } = wordFormat(word, {
+      returning,
+      choicesOk: session.choicesOk,
+    }));
+  } else {
+    format = session.mode;
+  }
+  leaving = false;
+  shownAt = performance.now();
+  if (format === "choices") renderChoice(word);
+  else renderCard(word, newTag);
+}
+
+/**
+ * Render the front of a card. `newTag`: the "NEW WORD" tag of the
+ * challenge (front only; never in Practice).
+ */
+function renderCard(word, newTag) {
   revealed = false;
   prepareAudio(word);
+  els.newTag.hidden = !newTag;
   els.wordFront.textContent = word.word;
   els.wordBack.textContent = word.word;
   els.translation.textContent = word.translation;
@@ -244,14 +495,14 @@ function renderCard() {
   void reviewAudio.auto("word", word);
 }
 
-/** Render the current multiple-choice question (design/multiple-choice.md). */
-function renderChoice() {
-  const word = session.queue[0];
+/** Render a multiple-choice question (design/multiple-choice.md). */
+function renderChoice(word) {
   answered = false;
   // Availability is checked at session start and the vocabulary doesn't
   // change mid-session, so a question always exists here.
   question = { word, ...buildQuestion(words, word, Math.random) };
   prepareAudio(word);
+  els.newTag.hidden = true;
   els.wordFront.textContent = word.word;
   els.cardFront.hidden = false;
   els.cardBack.hidden = true;
@@ -273,21 +524,29 @@ function renderChoice() {
   void reviewAudio.auto("word", word);
 }
 
+/** Words answered in this session so far. */
+function answersSoFar() {
+  return session.kind === "challenge"
+    ? session.answers
+    : session.knew + session.didnt;
+}
+
 function reveal() {
   if (!session || revealed) return;
   revealed = true;
-  const word = session.queue[0];
-  const gradedBefore = session.knew + session.didnt;
+  const word = currentWord();
+  const answersBefore = answersSoFar();
   withFade(() => {
     els.cardFront.hidden = true;
     els.cardBack.hidden = false;
+    els.newTag.hidden = true; // the tag belongs to the front
     els.hint.hidden = true;
     els.grades.hidden = false;
     els.keys.hidden = false;
     els.card.style.cursor = "default";
     // Graded during the fade (Space, then 1/2 right away): the card has
     // already left, so its phrase must not start.
-    if (session.knew + session.didnt === gradedBefore) {
+    if (answersSoFar() === answersBefore) {
       void reviewAudio.auto("phrase", word);
     }
   });
@@ -328,26 +587,52 @@ function homeStatusText(dueCount, today) {
 }
 
 /**
- * Render Home from the current (locally graded) word list: four equal
- * direct-action buttons (issue #69). In the nothing-due state Listen
- * becomes the solid button and Cards turns outline; labels and order
- * never change. Choices disables (with a persistent caption) while the
- * vocabulary can't fill a 4-option question.
+ * The Daily challenge control for a homeflow `challengeButton` view: the
+ * solid button with its second line and accessible name (start /
+ * continue), or — once today is done — the panel that takes its place.
+ * The panel is text, not a button, so it cannot be focused or activated.
+ */
+function renderChallenge(view) {
+  const done = view?.state === "done";
+  els.btnChallenge.hidden = !view || done;
+  els.challengeDone.hidden = !done;
+  if (!view) return;
+  if (done) {
+    els.challengeDoneLine1.textContent = view.line1;
+    els.challengeDoneLine2.textContent = view.line2;
+  } else {
+    els.challengeLine1.textContent = view.line1;
+    els.challengeLine2.textContent = view.line2;
+    els.btnChallenge.setAttribute("aria-label", view.name);
+  }
+}
+
+/**
+ * Render Home from memory — the (locally graded) word list and the days in
+ * `activity` — for the device's today (issue #108, design/home-screen.md):
+ * the streak block, the first-time message while no challenge was ever
+ * finished, the Daily challenge in its state, and the Practice group with
+ * its status line. No Practice button is ever solid; Choices disables
+ * (with a persistent caption) while the vocabulary can't fill a 4-option
+ * question. Reads nothing from the network.
  */
 function showHome() {
   session = null;
   reviewAudio.stop();
   const today = localToday();
+  const days = activity.days();
   const dueQueue = buildQueue(words, today);
-  const dueCount = dueQueue.length;
-  const nothingDue = dueCount === 0;
+  const nothingDue = dueQueue.length === 0;
   const available = choicesAvailable(words);
 
-  els.homeStatus.textContent = homeStatusText(dueCount, today);
-  els.btnCards.classList.toggle("solid", !nothingDue);
-  els.btnCards.classList.toggle("outline", nothingDue);
-  els.btnListen.classList.toggle("solid", nothingDue);
-  els.btnListen.classList.toggle("outline", !nothingDue);
+  renderStreakBlock(els.homeStreak, {
+    count: streak(days, today),
+    strip: strip(days, today),
+  });
+  els.homeFirst.hidden = everFinished(days);
+  renderChallenge(challengeButton(challengeStatus(today)));
+
+  els.homeStatus.textContent = homeStatusText(dueQueue.length, today);
   els.btnChoices.classList.toggle("outline", available);
   els.btnChoices.classList.toggle("disabled", !available);
   els.btnChoices.disabled = !available;
@@ -359,15 +644,109 @@ function showHome() {
   // or of the review-ahead queue when nothing is due — as in startSession.
   const firstCard = (nothingDue ? buildAheadQueue(words, today) : dueQueue)[0];
   if (firstCard) clipPlayer.preload(cardClipIds(firstCard));
+
+  prepareChallenge();
+}
+
+// ------------------- challenge finish screen (issue #110, ADR-0010 §8)
+
+// The screen itself is finishscreen.js. Its buttons are Home's: Done
+// returns Home from memory, and the Practice row calls the start functions
+// Home's row calls, inside the tap or key press, so audio priming and
+// availability are the same.
+const finishScreen = initFinishScreen({
+  onDone: () => showHome(),
+  onCards: () => startSession("cards"),
+  onChoices: () => startChoices(),
+  onListen: () => openListen(),
+  // `activity` exists only once the spreadsheet is known, long before the
+  // first challenge can end.
+  isPending: (day) => activity.isPending(day),
+  onStatusChange: (callback) => activity.onStatusChange(callback),
+});
+
+/**
+ * The screen after the last answer of a challenge. The session (#109) calls
+ * it and it ends the session.
+ *
+ * `day` is the day the sitting started on, and the streak block is rendered
+ * for that day, not for the device's today: a sitting that crossed midnight
+ * shows the day it counted for (ADR-0010 §8). The block opens as it was
+ * before the finishing answer (`streakBefore`, today's mark open) and then
+ * changes to what `activity` holds now; the "not saved yet" line follows
+ * the save of that day.
+ *
+ * The Practice row is Home's and its buttons start what Home's start, so
+ * its status line and Choices' availability are those of the device's
+ * today — what Home shows after Done.
+ *
+ * @param {object} finish
+ * @param {string} finish.day ISO date the session started on
+ * @param {number} finish.streakBefore `streak(activity.days(), day)` taken
+ *   before the finishing answer was recorded
+ */
+function showFinish({ day, streakBefore }) {
+  session = null;
+  reviewAudio.stop();
+  const days = activity.days();
+  const today = localToday();
+  const dueQueue = buildQueue(words, today);
+
+  showState("state-finish");
+  finishScreen.open({
+    day,
+    ...finishStreak({
+      count: streak(days, day),
+      strip: strip(days, day),
+      streakBefore,
+    }),
+    status: homeStatusText(dueQueue.length, today),
+    choicesAvailable: choicesAvailable(words),
+  });
+
+  // Warm the clips of the first card a Practice button would open, as Home
+  // does, so its word starts as the card opens (#100).
+  const firstCard = (dueQueue.length === 0 ? buildAheadQueue(words, today) : dueQueue)[0];
+  if (firstCard) clipPlayer.preload(cardClipIds(firstCard));
+}
+
+// ------------------------------------- Home shows today (ADR-0010 §7, #108)
+
+let homeRefreshing = false; // one re-read of the day at a time
+
+/**
+ * Home came to the front (`visibilitychange` to visible, `pageshow`). While
+ * Home is the visible screen:
+ * 1. Re-render at once — a day change needs no network.
+ * 2. Read `Activity` and `Settings` again, take `daily_goal`, and re-render
+ *    if Home is still the visible screen: a challenge finished on another
+ *    device, or a new goal, shows without a reload.
+ * A failed read — or no token to be had — is silent and changes nothing;
+ * the next time Home comes to the front tries again. Only `daily_goal` is
+ * taken from the settings: a language change still needs a reload.
+ */
+async function onHomeToFront() {
+  if (currentState !== "state-home") return;
+  showHome();
+  if (homeRefreshing) return;
+  homeRefreshing = true;
+  try {
+    const token = await freshToken(); // once, before the two reads (#119)
+    const [refreshed, settings] = await Promise.all([
+      activity.refresh(),
+      readSettings(token),
+    ]);
+    if (!refreshed) return;
+    dailyGoal = parseGoal(settings.daily_goal);
+    if (currentState === "state-home") showHome();
+  } catch {
+    // Home keeps what it shows.
+  } finally {
+    homeRefreshing = false;
+  }
 }
 
 // --------------------------------------------------- word import (issue #37)
-
-/** A valid token, silently refreshed when it expired mid-import (#36 runs
- *  can outlive the hour-long OAuth token). */
-async function freshToken() {
-  return auth.getToken() ?? auth.requestToken({ silent: true });
-}
 
 // The orchestrator (#36) with its real dependencies: Gemini text + TTS use
 // the user-supplied key (ADR-0004), rows and clips go through the OAuth
@@ -415,14 +794,15 @@ function openImport() {
     // Leaving import lands wherever makes sense with the (reloaded) words.
     onExit: () => (words.length === 0 ? showState("state-empty") : showHome()),
     // The import screen may borrow the sync banner for failed sheet appends
-    // (design/word-import.md); null restores the write-queue's own display.
+    // (design/word-import.md); null restores the pending queues' own
+    // display.
     setBanner: (text) => {
       if (text) {
         els.banner.textContent = text;
         els.banner.hidden = false;
       } else {
         els.banner.textContent = "Couldn't save progress \u2014 retrying";
-        els.banner.hidden = writeQueue.pendingCount() === 0;
+        renderBanner();
       }
     },
   });
@@ -471,9 +851,8 @@ function startSession(mode) {
   // key press that got us here, before anything async.
   reviewAudio.prime();
 
-  session = { queue, today, knew: 0, didnt: 0, mode };
-  if (mode === "choices") renderChoice();
-  else renderCard();
+  session = { kind: "practice", mode, queue, today, knew: 0, didnt: 0 };
+  renderWord();
   showState("card");
 }
 
@@ -484,15 +863,135 @@ function startChoices() {
   startSession("choices");
 }
 
+// ------------------------------------------- the daily challenge (issue #109)
+
+// The set drawn when Home was rendered, with the day and the size it was
+// drawn for: `{ day, size, set }`, or null. Home warms the clips of its
+// first word; starting the challenge uses the draw when it still fits
+// (architecture.md "V3: daily challenge and streak" → "Flow").
+let keptDraw = null;
+
+/**
+ * Home is on show: while today's challenge can be started or continued,
+ * draw its set for the places that are left and warm the clips of the
+ * first word, so that the word starts as the session opens (ADR-0009).
+ * Otherwise forget the draw that was kept.
+ */
+function prepareChallenge() {
+  const today = localToday();
+  const { state, goal, correct } = challengeStatus(today);
+  if (state !== "not-started" && state !== "in-progress") {
+    keptDraw = null;
+    return;
+  }
+  const size = goal - correct;
+  const set = selectDailySet(words, today, size, Math.random);
+  keptDraw = { day: today, size, set };
+  if (set[0]) clipPlayer.preload(cardClipIds(set[0]));
+}
+
+/**
+ * Start or continue today's challenge, from the button on Home or its key.
+ * Does nothing unless the challenge can be started or continued.
+ */
+function startChallenge() {
+  // The day of the sitting, taken once (ADR-0010 §8).
+  const day = localToday();
+  const { state, goal, correct } = challengeStatus(day);
+  if (state !== "not-started" && state !== "in-progress") return;
+
+  // Autoplay unlock (ADR-0009): must run synchronously inside the tap or
+  // key press that got us here, before anything async.
+  reviewAudio.prime();
+
+  const choicesOk = choicesAvailable(words);
+  let kept = keptDraw;
+  keptDraw = null;
+  const challenge = createChallenge({
+    goal,
+    correct,
+    // The draw Home made, once, when it is for this day and this many
+    // words; otherwise a new one.
+    draw: (n) => {
+      const fits = kept !== null && kept.day === day && kept.size === n;
+      const set = fits ? kept.set : selectDailySet(words, day, n, Math.random);
+      kept = null;
+      return set;
+    },
+  });
+  if (!challenge.current()) return; // unreachable while Home requires words
+
+  session = {
+    kind: "challenge",
+    day,
+    goal,
+    challenge,
+    choicesOk,
+    answers: 0,
+    streakBefore: 0,
+  };
+  renderWord();
+  showState("card");
+}
+
+/**
+ * Whether the word on screen takes an answer now: not for the first 300 ms
+ * after it appeared, and not once it was dismissed. A second tap meant for
+ * the last word, or a second press of its key, would otherwise answer a
+ * word the learner has not read — the two formats put different controls
+ * in the same places. Revealing a card is not an answer and is not held.
+ */
+function takesAnswer() {
+  return !leaving && performance.now() - shownAt >= ANSWER_DELAY_MS;
+}
+
+/**
+ * One answer of the challenge: graded exactly as in Practice, counted by
+ * the sitting, and — when correct — recorded for the day. A miss writes
+ * nothing to `Activity`.
+ */
+function answerChallenge(word, knewIt) {
+  const { challenge, day, goal } = session;
+  gradeWord(word, knewIt, day);
+  session.answers += 1;
+  challenge.answer(knewIt);
+  if (!knewIt) return;
+  // The finishing answer: keep the streak as it was before the day is
+  // recorded as done, for the finish screen.
+  if (challenge.finished()) {
+    session.streakBefore = streak(activity.days(), day);
+  }
+  activity.record({ date: day, goal, correct: challenge.counter().correct });
+}
+
+/** The word on screen has left: the finish screen, or the next word. */
+function continueChallenge() {
+  const { challenge } = session;
+  if (challenge.finished()) {
+    finishChallenge();
+  } else if (!challenge.current()) {
+    showHome(); // nothing left to draw
+  } else {
+    withFade(renderWord);
+  }
+}
+
+/** The sitting is over: end the session and hand over to the finish screen. */
+function finishChallenge() {
+  const { day, streakBefore } = session;
+  session = null;
+  reviewAudio.stop();
+  showFinish({ day, streakBefore });
+}
+
 // ------------------------------------------------------------------- grading
 
 /**
- * Record a grade: scheduling + stats + write-back + session counters +
- * queue advance/re-queue. Shared by both modes — a correct pick in Choices
- * is exactly "Knew it" (issue #31 acceptance).
+ * Grade a word: scheduling + stats + write-back. The one grading path —
+ * Practice and the daily challenge both go through it, and a correct pick
+ * in Choices is exactly "Knew it" (issue #31 acceptance).
  */
-function applyGrade(word, knewIt) {
-  const today = session.today;
+function gradeWord(word, knewIt, today) {
   const next = grade(word, knewIt, today);
   word.timesShown += 1;
   if (knewIt) word.timesRight += 1;
@@ -503,6 +1002,14 @@ function applyGrade(word, knewIt) {
 
   // Optimistic UI: the write (or its pending-queue fallback) is async.
   void writeQueue.recordGrade(word);
+}
+
+/**
+ * A grade in a Practice session: the shared grading, plus the session
+ * counters and the queue advance/re-queue.
+ */
+function applyGrade(word, knewIt) {
+  gradeWord(word, knewIt, session.today);
 
   if (knewIt) session.knew += 1;
   else session.didnt += 1;
@@ -512,13 +1019,23 @@ function applyGrade(word, knewIt) {
 
 function onGrade(knewIt) {
   if (!session || !revealed) return;
+
+  if (session.kind === "challenge") {
+    if (!takesAnswer()) return;
+    leaving = true;
+    reviewAudio.stop(); // the card leaves at the tap, before the fade
+    answerChallenge(currentWord(), knewIt);
+    continueChallenge();
+    return;
+  }
+
   reviewAudio.stop(); // the card leaves at the tap, before the fade
-  applyGrade(session.queue[0], knewIt);
+  applyGrade(currentWord(), knewIt);
 
   if (session.queue.length === 0) {
     showDone();
   } else {
-    withFade(renderCard);
+    withFade(renderWord);
   }
 }
 
@@ -531,7 +1048,9 @@ function onGrade(knewIt) {
  * advancing is explicit (Next / card tap / Space), never timed.
  */
 function onPick(index) {
-  if (!session || session.mode !== "choices" || answered) return;
+  if (!session || format !== "choices" || answered) return;
+  const inChallenge = session.kind === "challenge";
+  if (inChallenge && !takesAnswer()) return;
   answered = true;
   const { word, options, correctIndex } = question;
   const knewIt = index === correctIndex;
@@ -555,17 +1074,31 @@ function onPick(index) {
   els.card.style.cursor = "pointer"; // tapping the card advances now
   els.btnNext.hidden = false;
 
-  applyGrade(word, knewIt);
+  if (inChallenge) {
+    answerChallenge(word, knewIt);
+    renderProgress(); // the counter changes while the feedback is on screen
+  } else {
+    applyGrade(word, knewIt);
+  }
   void reviewAudio.auto("phrase", word); // alongside the feedback, never awaited
 }
 
 function advanceChoice() {
   if (!session || !answered) return;
+
+  if (session.kind === "challenge") {
+    if (leaving) return; // a second Next within the fade
+    leaving = true;
+    reviewAudio.stop(); // the card leaves at the tap, before the fade
+    continueChallenge();
+    return;
+  }
+
   reviewAudio.stop(); // the card leaves at the tap, before the fade
   if (session.queue.length === 0) {
     showDone();
   } else {
-    withFade(renderChoice);
+    withFade(renderWord);
   }
 }
 
@@ -596,23 +1129,44 @@ function applySheetId(id) {
   els.linkSheet.href = sheetUrl;
 }
 
-/** Load the sheet and land on Home (or the empty/signin/error states). */
+/** The sign-in screen, saying why it is back. */
+function showSessionExpired() {
+  els.signinHint.textContent = "Your session expired — sign in again.";
+  showState("state-signin");
+}
+
+/**
+ * Load the sheet and land on Home (or the empty/signin/error states). The
+ * words and the day history are read in parallel and Home is shown only
+ * when both are there, so its first paint already has the streak, the
+ * strip and today's challenge (ADR-0010 "Flow").
+ */
 async function loadAndBegin() {
   showState("state-loading");
+
+  // One token for the reads, fetched silently when the one in memory has
+  // run out — "Done" on an end screen left open for an hour (bug #119).
+  let token;
   try {
-    const token = auth.getToken();
+    token = await freshToken();
+  } catch {
+    showSessionExpired(); // no token without a click: as for a 401
+    return;
+  }
+
+  try {
     if (!headerEnsured) {
       await ensureHeader(token);
       headerEnsured = true;
     }
+    const [loaded] = await Promise.all([loadWords(token), activity.load()]);
     // The language rule (#65), applied at the load boundary: every mode
     // downstream sees only active-language words (blank F counts as a
     // match); other-language rows wait untouched in the sheet.
-    words = forLanguage(await loadWords(token), learningLanguage);
+    words = forLanguage(loaded, learningLanguage);
   } catch (error) {
     if (error?.status === 401) {
-      els.signinHint.textContent = "Your session expired — sign in again.";
-      showState("state-signin");
+      showSessionExpired();
     } else {
       showState("state-error");
     }
@@ -660,7 +1214,17 @@ async function begin() {
         onboard.showSettingUp();
       },
     });
+    // One day store per page load, and it belongs to one spreadsheet
+    // (#108): if this run resolved another one — another account signed
+    // in on the sign-in screen — the store in memory holds the other
+    // person's days. Start over instead of going on. The same ID again
+    // (Retry) keeps the store.
+    if (activity && activitySheetId !== id) {
+      location.reload();
+      return;
+    }
     applySheetId(id);
+    if (!activity) createActivity(id);
     await ensureTabs(token);
     headerEnsured = true; // ensureTabs starts with the Words header
     settings = await readSettings(token);
@@ -679,6 +1243,9 @@ async function begin() {
   // The visit's active language (#65): every subsequent loadWords filters
   // to it; unset (mid-onboarding) falls back to "es" until the picker runs.
   setLearningLanguage(settings.learning_language);
+
+  // The size of a challenge that has not been started (ADR-0010 §3).
+  dailyGoal = parseGoal(settings.daily_goal);
 
   route(
     nextStep({
@@ -727,7 +1294,7 @@ async function start() {
   }
   if (!auth.getToken()) {
     try {
-      await auth.requestToken({ silent: true });
+      await silentToken();
     } catch {
       showState("state-signin");
       return;
@@ -794,18 +1361,19 @@ function updateSpeakers() {
 function prepareAudio(word) {
   updateSpeakers();
   clipPlayer.preload(cardClipIds(word));
-  const next = session.queue[1];
+  const next =
+    session.kind === "challenge" ? session.challenge.peek() : session.queue[1];
   if (next) clipPlayer.preload(cardClipIds(next));
 }
 
 /**
- * The word currently on screen. In choices mode the queue advances at pick
- * time (the grade is recorded immediately), so `queue[0]` is already the
- * next word — the displayed one lives on `question`.
+ * The word currently on screen. In the Choices format the session moves on
+ * at pick time (the grade is recorded immediately), so `currentWord()` is
+ * already the next word — the displayed one lives on `question`.
  */
 function shownWord() {
   if (!session) return null;
-  return session.mode === "choices" ? question.word : session.queue[0];
+  return format === "choices" ? question.word : currentWord();
 }
 
 /**
@@ -863,7 +1431,7 @@ renderMute(); // before the progress row is ever shown — no flash of "sound on
 // The "Open sheet" link gets its href in applySheetId, after resolution.
 
 els.card.addEventListener("click", () => {
-  if (session?.mode === "choices") {
+  if (session && format === "choices") {
     advanceChoice(); // no-op until answered; the card isn't tappable before
     return;
   }
@@ -893,15 +1461,32 @@ els.btnMute.addEventListener("click", (event) => {
   // a switch reached with Tab and pressed with Enter (detail 0) keeps it.
   if (event.detail > 0) els.btnMute.blur();
 });
+els.btnChallenge.addEventListener("click", () => startChallenge());
 els.btnCards.addEventListener("click", () => startSession("cards"));
 els.btnChoices.addEventListener("click", () => startChoices());
 els.btnListen.addEventListener("click", () => openListen());
 els.btnImport.addEventListener("click", () => openImport());
 els.btnImportEmpty.addEventListener("click", () => openImport());
 
+// Home shows today (ADR-0010 §7): re-render and re-read the day whenever
+// Home comes to the front — the tab or the installed app is shown again,
+// or the page comes back from the back/forward cache.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void onHomeToFront();
+});
+window.addEventListener("pageshow", () => void onHomeToFront());
+
 els.btnSignin.addEventListener("click", async () => {
   try {
+    // The popup takes over the token client's callback, so a silent
+    // request it overlaps will never settle: don't hand it out again.
+    silentRequest = null;
     await auth.requestToken(); // interactive popup — needs the user gesture
+    // The popup can bring another Google account, and the spreadsheet ID
+    // drive.js keeps belongs to the account it was found with (bug #123).
+    // Forget it, so begin() finds the spreadsheet of this token: the same
+    // one goes on, another one reloads the page there.
+    resetSpreadsheetCache();
     await begin(); // resolution + routing: a first sign-in starts onboarding
   } catch {
     els.signinHint.textContent = "Sign-in failed — try again.";
@@ -911,19 +1496,20 @@ els.btnSignin.addEventListener("click", async () => {
 document.addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
 
-  // Home: Enter/Space = the solid action (Cards by default, Listen when
-  // nothing is due), C = Choices, L = Listen, I = Import.
+  // Home: Enter/Space = the Daily challenge (start or continue; nothing
+  // once it is done), F = Cards, C = Choices, L = Listen, I = Import.
   if (currentState === "state-home") {
     if (event.key === "Enter" || event.key === " ") {
       // A focused button/link activates natively — don't double-fire.
       if (document.activeElement?.closest("button, a")) return;
       event.preventDefault(); // don't scroll
-      if (buildQueue(words, localToday()).length === 0) openListen();
-      else startSession("cards");
+      const { state } = challengeStatus();
+      if (state === "not-started" || state === "in-progress") startChallenge();
       return;
     }
     const key = event.key.toLowerCase();
-    if (key === "c") startChoices();
+    if (key === "f") startSession("cards");
+    else if (key === "c") startChoices();
     else if (key === "l") openListen();
     else if (key === "i") openImport();
     return;
@@ -941,25 +1527,31 @@ document.addEventListener("keydown", (event) => {
   // — it must not advance the card as well (same rule as Home).
   if (event.key === "Enter" && document.activeElement === els.btnMute) return;
 
-  // Choices session: 1–4 pick an option, Space/Enter advance after answering.
-  if (session.mode === "choices") {
+  // Challenge: a held key never answers and never reveals (issue #109).
+  // The key that graded a card can be the digit of an option of the
+  // question that follows, and the Space that started the challenge or
+  // pressed Next would reveal the card that follows.
+  const held = session.kind === "challenge" && event.repeat;
+
+  // A question: 1–4 pick an option, Space/Enter advance after answering.
+  if (format === "choices") {
     if (event.key === " ") event.preventDefault(); // don't scroll
     if (!answered && ["1", "2", "3", "4"].includes(event.key)) {
-      onPick(Number(event.key) - 1);
+      if (!held) onPick(Number(event.key) - 1);
     } else if (answered && (event.key === " " || event.key === "Enter")) {
       advanceChoice();
     }
     return;
   }
 
-  // Classic session: Space = reveal, 1/← and 2/→ = grade.
+  // A card: Space = reveal, 1/← and 2/→ = grade.
   if (event.key === " ") {
-    event.preventDefault(); // don't scroll
-    reveal();
+    event.preventDefault(); // don't scroll, also while the key is held
+    if (!held) reveal();
   } else if (revealed && (event.key === "1" || event.key === "ArrowLeft")) {
-    onGrade(false);
+    if (!held) onGrade(false);
   } else if (revealed && (event.key === "2" || event.key === "ArrowRight")) {
-    onGrade(true);
+    if (!held) onGrade(true);
   }
 });
 

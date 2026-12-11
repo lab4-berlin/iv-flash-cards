@@ -26,6 +26,23 @@ node --test "tests/**/*.test.js"
 (Equivalently: `npm test`. On Node ≥ 21 the test runner takes glob patterns,
 not directories, so plain `node --test tests/` does not work.)
 
+## Browser checks
+
+The unit tests cover the logic. The screens are checked by driving the real
+page in Google Chrome with the Google side stubbed, so no sign-in and no
+`site/js/config.js` are needed
+([ADR-0011](docs/adr/0011-browser-checks-against-a-stubbed-google-backend.md)).
+The harness has its own `package.json` and is not part of `npm test` or CI:
+
+```sh
+cd tools/browser-check
+npm ci
+node checks/smoke.mjs
+```
+
+It needs Google Chrome installed. How to run and write checks, and what is
+real and what is stubbed: [tools/browser-check/README.md](tools/browser-check/README.md).
+
 ## Deployment
 
 GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the

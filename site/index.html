@@ -92,21 +92,69 @@
       <button id="ob-retry" class="btn solid single" type="button">Retry</button>
     </section>
 
-    <!-- Home: wordmark, status line, stacked actions (design/home-screen.md) -->
-    <section id="state-home" class="message" hidden>
-      <h3>IV Flash Cards</h3>
-      <p id="home-status"></p>
-      <!-- Four equal direct-action buttons (issue #69): each starts its
-           mode immediately; the solid one moves to Listen when nothing is
-           due. Choices disables (with caption) under 4 distinct words. -->
-      <div class="menu">
-        <button id="btn-cards" class="btn solid" type="button">Cards</button>
-        <button id="btn-choices" class="btn outline" type="button">Choices</button>
-        <div id="choices-caption" class="btn-cap" hidden>Choices needs at least 4 words</div>
-        <button id="btn-listen" class="btn outline" type="button">Listen</button>
-        <button id="btn-import" class="btn outline" type="button">Import words</button>
+    <!-- Home (issue #101/#108, design/home-screen.md): one column, top to
+         bottom — title, streak block, first-time message, the Daily
+         challenge, the Practice group, Import. js/app.js fills it in
+         showHome(); the streak block's content comes from
+         js/streakblock.js. Shortcut captions (.key, .keys3) show on web
+         only. -->
+    <section id="state-home" class="home" hidden>
+      <h3 class="home-title">IV Flash Cards</h3>
+      <div id="home-streak" class="streak"></div>
+      <p id="home-first" class="streak-msg" hidden>Finish the daily challenge every day to build a streak. Practice doesn't count.</p>
+      <!-- The one solid action, in two states (start / continue). Once
+           today's challenge is done the panel below takes its place: same
+           footprint, but text — not a button, not focusable. -->
+      <button id="btn-challenge" class="challenge solid" type="button">
+        <span class="key" aria-hidden="true">enter</span>
+        <span id="challenge-line1" class="challenge-name">Daily challenge</span>
+        <span id="challenge-line2" class="challenge-sub"></span>
+      </button>
+      <div id="challenge-done" class="challenge done" hidden>
+        <span id="challenge-done-line1" class="challenge-name"></span>
+        <span id="challenge-done-line2" class="challenge-sub"></span>
       </div>
-      <div class="home-keys">enter &middot; C &middot; L &middot; I</div>
+      <!-- Practice: three outline buttons, never solid. Choices disables
+           (with its caption under the row) under 4 distinct words. -->
+      <div class="group-label">Practice</div>
+      <p id="home-status" class="status"></p>
+      <div class="row3">
+        <button id="btn-cards" class="btn outline" type="button">Cards</button>
+        <button id="btn-choices" class="btn outline" type="button">Choices</button>
+        <button id="btn-listen" class="btn outline" type="button">Listen</button>
+      </div>
+      <div class="keys3" aria-hidden="true"><span>F</span><span>C</span><span>L</span></div>
+      <div id="choices-caption" class="btn-cap" hidden>Choices needs at least 4 words</div>
+      <button id="btn-import" class="btn outline wide home-import" type="button">
+        <span class="key" aria-hidden="true">I</span>Import words
+      </button>
+    </section>
+
+    <!-- Challenge finish screen (issue #101/#110, design/daily-challenge.md
+         "The finish screen"): Home's column and Home's components — the
+         streak block (js/streakblock.js) and the Practice group, labelled
+         "Keep practicing" here. Done is the only solid button. No close
+         button, no mute switch, no progress row: it is not a session
+         screen. Filled and driven by js/finishscreen.js; the shortcut
+         captions (.key, .keys3) show on web only. -->
+    <section id="state-finish" class="home finish" hidden>
+      <h3 class="home-title">Daily challenge done</h3>
+      <div id="finish-streak" class="streak"></div>
+      <p class="finish-msg">Come back tomorrow to keep it going.</p>
+      <!-- Only while the finished day is waiting to be saved again. -->
+      <p id="finish-warn" class="warn finish-warn" hidden>Today is not saved yet &mdash; retrying in the background</p>
+      <button id="finish-done" class="btn solid wide finish-done" type="button">
+        <span class="key" aria-hidden="true">enter</span>Done
+      </button>
+      <div class="group-label">Keep practicing</div>
+      <p id="finish-status" class="status"></p>
+      <div class="row3">
+        <button id="finish-cards" class="btn outline" type="button">Cards</button>
+        <button id="finish-choices" class="btn outline" type="button">Choices</button>
+        <button id="finish-listen" class="btn outline" type="button">Listen</button>
+      </div>
+      <div class="keys3" aria-hidden="true"><span>F</span><span>C</span><span>L</span></div>
+      <div id="finish-choices-caption" class="btn-cap" hidden>Choices needs at least 4 words</div>
     </section>
 
     <!-- Listen screen (issue #41, design/listening-mode.md): hands-free
@@ -325,6 +373,9 @@
     </section>
 
     <article id="card" class="card" hidden>
+      <!-- Daily challenge only (issue #109, design/daily-challenge.md): marks
+           a never-reviewed word, on the front of its card -->
+      <div id="new-tag" class="tag" hidden>New word</div>
       <!-- Front: word + speaker only, whole card reveals -->
       <div id="card-front" class="card-center">
         <div class="word">
