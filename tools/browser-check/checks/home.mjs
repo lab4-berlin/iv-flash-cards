@@ -1146,10 +1146,6 @@ await run("Keyboard — Enter and Space are the Daily challenge", async (open) =
     check(`${key} on Home (not started) starts the challenge: its word at 0 / 1, and the card is not revealed by the same key`, (await session()) === "card[la casa]:front 0 / 1", await session());
     await page.click("#btn-close");
     check("✕ returns Home, which did not scroll", (await screen(page)) === "home" && (await scrolled()) === 0, `${await screen(page)}, scrolled ${await scrolled()}px`);
-    // The clicked ✕ is hidden now and still has the focus, until Chrome
-    // takes it away with the next frame. Home leaves Enter and Space to a
-    // focused button, so a key sent before that would start nothing.
-    await page.waitForFunction(() => document.activeElement === document.body);
   }
   await page.click("#btn-challenge");
   await page.waitForSelector("#card:not([hidden])").catch(() => {});

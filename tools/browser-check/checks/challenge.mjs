@@ -1659,11 +1659,16 @@ await run("The word Home warmed is the first word of the challenge", async (open
     await start(page);
     const first = (await view(page)).word;
     await sleep(200);
-    const ok = warmed.has(first) && warmed.size <= 3;
+    // Home may be rendered more than once while the app opens, and each
+    // render draws a set and warms its first word (architecture.md, Flow).
+    // What must hold is that the challenge starts with a word Home warmed,
+    // and that no clip was downloaded twice (issue #131).
+    const twice = sheet.clips.fetched.filter((id, i) => sheet.clips.fetched.indexOf(id) !== i);
+    const ok = warmed.has(first) && twice.length === 0;
     if (ok) matches += 1;
-    note(`round ${round + 1}: Home warmed ${[...warmed].join(", ")}; the challenge started with ${first}${sheet.clips.fetched.slice(fetched).some((id) => sheet.tabs.Words[wordRow(sheet, first) - 1].includes(id)) ? " — and fetched its clips again" : ""}`);
+    note(`round ${round + 1}: Home warmed ${[...warmed].join(", ")}; the challenge started with ${first}${twice.length ? `; fetched twice: ${[...new Set(twice)].join(", ")}` : ""}${sheet.clips.fetched.slice(fetched).some((id) => sheet.tabs.Words[wordRow(sheet, first) - 1].includes(id)) ? " — and fetched its clips again" : ""}`);
   }
-  check("three starts on three devices of a 10-word set: each began with a word whose clips Home had fetched", matches === 3, `${matches} of 3`);
+  check("three starts on three devices of a 10-word set: each began with a word whose clips Home had fetched, and no clip was fetched twice", matches === 3, `${matches} of 3`);
 });
 
 // ========================================================= Practice as before
@@ -1874,6 +1879,49 @@ await run("After a challenge, Practice is still Practice", async (open) => {
   await page.keyboard.press(String(question.options.indexOf(T[question.word]) + 1));
   await page.waitForSelector("#btn-next:not([hidden])").catch(() => {});
   check("Choices: a pick at once is taken", (await view(page)).answered);
+  await quiet(errors);
+});
+
+// ============================== the button that was clicked gives up the focus
+
+/**
+ * Click a control and say what the page looked like when the click had been
+ * handled: the screen on show and the element with the keyboard focus. Both
+ * are read in the page, inside the same click and after the app's own
+ * handler — with no wait, and before Chrome has had a frame in which to
+ * take the focus away from a hidden element itself.
+ */
+async function afterClick(page, selector) {
+  await page.evaluate(() => {
+    document.addEventListener(
+      "click",
+      () => {
+        const el = document.activeElement;
+        window.__afterClick = { screen: window.__screen(), focus: el === document.body ? "body" : el?.id || el?.tagName || null };
+      },
+      { once: true },
+    );
+  });
+  await page.click(selector);
+  return page.evaluate(() => window.__afterClick);
+}
+
+await run("A click that starts or leaves a session does not leave the focus on its hidden button", async (open) => {
+  // A click leaves the focus on the button, and the button is hidden with
+  // its screen. While it kept the focus, Enter in the session also pressed
+  // it, and the session started again (issue #132).
+  const sheet = createSheet({ words: mixed10() });
+  const { page, errors } = await open({ sheet, viewport: WEB });
+  const say = (at) => JSON.stringify(at);
+
+  let at = await afterClick(page, "#btn-choices");
+  check("a click on Choices: the question is on show and the focus is on body, with no wait", at.screen.startsWith("card[") && at.focus === "body", say(at));
+  at = await afterClick(page, "#btn-close");
+  check("✕ back to Home: Home is on show and the focus is on body, with no wait", at.screen === "home" && at.focus === "body", say(at));
+  at = await afterClick(page, "#btn-challenge");
+  check("a click on the Daily challenge button: its first word is on show and the focus is on body, with no wait", at.screen.startsWith("card[") && at.focus === "body", say(at));
+  at = await afterClick(page, "#btn-close");
+  check("✕ back to Home from the challenge: the focus is on body, with no wait", at.screen === "home" && at.focus === "body", say(at));
   await quiet(errors);
 });
 
