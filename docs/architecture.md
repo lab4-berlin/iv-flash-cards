@@ -1,7 +1,7 @@
 # Architecture — IV Flash Cards
 
-A vocabulary trainer for a small circle of invited users (OAuth test-user
-list). The entire system is **one static web page** plus, per user, **one
+A vocabulary trainer that anybody with a Google account can use (the app
+is published, ADR-0012). The entire system is **one static web page** plus, per user, **one
 Google Sheet in that user's own account**. There is no backend. See the ADRs
 in `docs/adr/` for the reasoning behind each decision.
 
@@ -23,7 +23,7 @@ in `docs/adr/` for the reasoning behind each decision.
 |---|---|---|
 | Hosting | GitHub Pages (deployed from `site/` via GitHub Actions) | Serve the static app |
 | Frontend | Vanilla JS ES modules, no framework, no build step | Review UI, flow |
-| Auth | Google Identity Services token client | OAuth access token for the Sheets scope (ADR-0001) |
+| Auth | Google Identity Services token client | OAuth access token with one scope, `drive.file`: the app sees only the files it created (ADR-0001, ADR-0012) |
 | Data store | Google Sheets API v4 | One sheet per user in their own account, discovered at startup (ADR-0008); worksheets `Words` + `Settings` + `Activity` (ADR-0010) |
 | Scheduler | Pure JS module | Interval-ladder spaced repetition (ADR-0002) |
 | Persistence | Pure JS module + localStorage | Immediate row writes, pending queue (ADR-0003) |
@@ -303,7 +303,6 @@ site/js/
                      #   single source for the picker, column F, and TTS
   onboardflow.js     # pure: which onboarding step comes next
   onboardscreen.js   # the screens of design/onboarding.md
-site/migrate.html    # one-time legacy-sheet adoption (ADR-0008); unlinked
 ```
 
 **Language rule (#65), one place:** immediately after `loadWords`, the app
@@ -320,11 +319,15 @@ historical `audio_*_es` headers — they mean "target language" now; renaming
 them would be a pointless migration. `_en` clips stay English: translations
 are English app-wide.
 
-**Legacy adoption (#63):** the owner's hand-made sheet is invisible to
-`drive.file` discovery, so it is adopted by a one-time verbatim copy
-(`Words!A2:P`, one batched write, old sheet only ever read) into an
-app-created sheet — mechanism and reasoning in ADR-0008, procedure in
-`docs/migration.md`.
+**Legacy adoption (#63):** a hand-made sheet is invisible to `drive.file`
+discovery. The one-time migration page that copied it is retired
+(ADR-0012); such a sheet is brought in by copying its `Words` rows by hand
+in Google Sheets.
+
+**Public pages (ADR-0012):** `site/about.html` and `site/privacy.html` are
+static and readable without signing in. Google's brand verification needs
+them. A change to what the app sends or stores includes a look at
+`privacy.html`.
 
 ## V3: daily challenge and streak (#101, ADR-0010)
 
