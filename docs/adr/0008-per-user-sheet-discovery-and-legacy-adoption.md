@@ -85,6 +85,11 @@ Chosen mechanism for #63: a **one-time guided copy**, not adopt-by-ID.
   `docs/migration.md` so another hand-made sheet can be adopted the same way
   if it ever comes to that.
 
+## Changes after acceptance
+
+- **15 Dec 2026, ADR-0012:** the scope is `drive.file` alone, and the
+  migration page of "Legacy adoption" is retired. Discovery is unchanged.
+
 ## Consequences
 
 - Zero configuration per user: signing in is the only setup a device needs;

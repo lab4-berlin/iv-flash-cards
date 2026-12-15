@@ -47,6 +47,12 @@ Key points:
   GitHub Pages URL and `http://localhost:8000`. The consent screen can stay in
   "testing" mode with the owner as a test user.
 
+## Changes after acceptance
+
+- **15 Dec 2026, ADR-0012:** the scope is `drive.file` alone (the Sheets API
+  accepts it for files the app created), and the app is published instead
+  of staying in "Testing".
+
 ## Consequences
 
 - No server, no hosting costs, no secrets to manage. Deploy = push to GitHub.
