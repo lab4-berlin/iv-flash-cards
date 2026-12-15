@@ -157,7 +157,7 @@ await run("Grading one card", async (open) => {
 await run("Writes failing, then working again", async (open) => {
   const sheet = createSheet();
   const { page, context, errors } = await open({ sheet });
-  const pending = () => page.evaluate(() => JSON.parse(localStorage.getItem("iv-flash-cards.pending-writes") ?? "[]"));
+  const pending = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "[]"), `iv-flash-cards.pending-writes.${sheet.id}`);
 
   const start = sheet.writes.length;
   sheet.failWrites(503);

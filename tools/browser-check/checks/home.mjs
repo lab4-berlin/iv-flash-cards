@@ -940,7 +940,7 @@ await run("Writes failing — the banner shows and Home still renders", async (o
   check("the write of the day was sent and refused", sheet.refused.length >= 1 && sheet.refused.every((w) => w.range === "Activity!A2:D") && sheet.writes.length === 0, JSON.stringify(sheet.refused));
   const faults = await layoutFaults(page, { web: false });
   check("the layout rules hold under the banner", faults.length === 0, faults.join("; "));
-  check("the Practice end screen would count no unsaved review", (await page.evaluate(() => localStorage.getItem("iv-flash-cards.pending-writes"))) === null);
+  check("the Practice end screen would count no unsaved review", (await page.evaluate((key) => localStorage.getItem(key), `iv-flash-cards.pending-writes.${sheet.id}`)) === null);
 
   sheet.failWrites(false);
   await context.clock.runFor(RETRY_MS); // the queue's retry timer comes due
@@ -988,7 +988,7 @@ await run("Writes failing — a review and a day pending together", async (open)
   await until(() => same(sheet.tabs.Activity.at(-1), [TODAY, "10", "4", ""]), { what: "the day to be written" });
   await sleep(300);
   check("with the day saved and the review still pending, the banner stays", (await home(page)).banner === true);
-  check("the review is the one pending write", same((await page.evaluate(() => JSON.parse(localStorage.getItem("iv-flash-cards.pending-writes") ?? "[]"))).map((entry) => entry.rowIndex), [row]) && (await dayData(page, sheet.id))[1] === null);
+  check("the review is the one pending write", same((await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "[]"), `iv-flash-cards.pending-writes.${sheet.id}`)).map((entry) => entry.rowIndex), [row]) && (await dayData(page, sheet.id))[1] === null);
   await quiet(errors);
 });
 

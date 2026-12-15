@@ -142,10 +142,13 @@ Full spec with example rows: `docs/sheet-template.md`.
   device/browser is in `localStorage` under the `iv-flash-cards.` prefix:
   the pending-write queues for reviews (ADR-0003) and for days (ADR-0010),
   the mirror of the last recorded day (ADR-0010), the Gemini key (ADR-0004)
-  and the auto-play mute preference (ADR-0009). The queue for days and the
-  mirror belong to one spreadsheet: their keys end with the spreadsheet ID,
-  so a second person in the same browser never gets the first person's day
-  (ADR-0010 §6). The review queue is not kept per spreadsheet yet (#120).
+  and the auto-play mute preference (ADR-0009). The queue for reviews, the
+  queue for days and the mirror belong to one spreadsheet: their keys end
+  with the spreadsheet ID, so a second person in the same browser never gets
+  the first person's day (ADR-0010 §6) or has the first person's unsaved
+  reviews written into their sheet (#120). The review queue was kept under
+  one key before #120; the first spreadsheet that loads takes those entries
+  over and the old key is removed.
   The OAuth token and the discovered sheet/folder IDs are memory-only.
 - **Testing strategy:** all logic (scheduler, row mapping, queue core,
   ladder math) lives in pure ES modules with no DOM or fetch dependencies and
