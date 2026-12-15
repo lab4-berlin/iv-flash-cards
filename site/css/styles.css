@@ -1493,6 +1493,64 @@ button {
   letter-spacing: 0.02em;
 }
 
+/* About and Privacy under the sign-in button (ADR-0012). */
+.signin-links {
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+}
+
+/* Public pages (about.html, privacy.html): readable without signing in.
+   The same type sizes as a message, left-aligned so a page of sentences
+   can be read. Max width matches the card on web. */
+.page {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 32px;
+}
+
+.page h1 {
+  font-size: 28px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.page p,
+.page li {
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.page ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-left: 1.2em;
+}
+
+.page a {
+  color: var(--ink);
+}
+
+.page-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  justify-content: center;
+}
+
+/* Shown until the product copy is in the page. Visible on purpose. */
+.page-placeholder {
+  border: 1px solid var(--hairline);
+  padding: 16px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
 /* ---- web (>=768px) ---- */
 
 @media (min-width: 768px) {
