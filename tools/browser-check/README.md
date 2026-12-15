@@ -37,6 +37,7 @@ HEADED=1 node checks/smoke.mjs    # in a Chrome window you can watch
 | `checks/selfcheck.mjs` | The harness itself: what the stub answers, a refused token request, two devices, two accounts, the clock, the audio log. Run it after a change to `harness.mjs`. It sends unknown requests on purpose and prints them. |
 | `checks/finish.mjs` | The challenge finish screen with the streak moment (#110): every finish state at 375×667 and 1024×768, measured against `design/mockups/daily-challenge.html` in the same Chrome; the streak moment step by step on a stopped clock; reduced motion; a sitting across midnight; leaving within the first 400 ms; failing writes and the "not saved yet" line; the Practice row; the keyboard and the accessible names. It plays the Daily challenge from Home, so it needs the challenge session (#109). |
 | `checks/pass.mjs` | The whole daily challenge on one branch (#111): the full day and a reload; two devices; the next day; `daily_goal` before and after the first correct answer; a missed day; a day that is not saved and a finish whose write is still in flight; Practice; a token that cannot be had (#119); a second account after an unsaved challenge (#123); another learning language. |
+| `checks/pages.mjs` | The public pages (#136): `about.html` and `privacy.html` open with no token, make no request to Google and raise no console error, and each links to the other. The sign-in screen shows About and Privacy. |
 
 ## What is real and what is stubbed
 

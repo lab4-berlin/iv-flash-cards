@@ -71,8 +71,6 @@ setup below.
 The spreadsheet needs no configuration: at first sign-in the app finds or
 creates the vocabulary sheet in the signed-in user's own Drive
 ([ADR-0008](docs/adr/0008-per-user-sheet-discovery-and-legacy-adoption.md)).
-To adopt a sheet that was made by hand (invisible to discovery), see
-[docs/migration.md](docs/migration.md).
 
 - **Local development:** copy the example and fill in your value:
 
@@ -102,16 +100,19 @@ manually, in the [Google Cloud console](https://console.cloud.google.com/):
    "Google Sheets API", open it, click **Enable**. Repeat for
    "Google Drive API" (used to store audio clips, see
    [ADR-0005](docs/adr/0005-audio-clips-in-google-drive.md)).
+   The Sheets API still has to be enabled: the app calls it for the sheet
+   it created. Sign-in asks only for
+   `https://www.googleapis.com/auth/drive.file`
+   ([ADR-0012](docs/adr/0012-drive-file-only-and-a-published-app.md));
+   Google accepts that scope for files the app created.
 3. **Configure the OAuth consent screen.** **APIs & Services → OAuth consent
-   screen** (in newer consoles: **Google Auth Platform → Branding**):
+   screen** (in newer consoles: **Google Auth Platform → Branding** and
+   **Audience**):
    - User type: **External**.
    - App name (e.g. "IV Flash Cards") and your email for both support and
      developer contact.
-   - No scopes need to be added here; the app requests
-     `https://www.googleapis.com/auth/spreadsheets` and
-     `https://www.googleapis.com/auth/drive.file` at runtime.
-   - Leave the publishing status in **Testing** and add your own Google
-     account under **Test users** (Audience → Test users in newer consoles).
+   - The app requests `https://www.googleapis.com/auth/drive.file` only.
+   - Publishing status: **In production**.
 4. **Create the OAuth client.** **APIs & Services → Credentials → Create
    credentials → OAuth client ID**:
    - Application type: **Web application**.
@@ -124,15 +125,10 @@ manually, in the [Google Cloud console](https://console.cloud.google.com/):
    shown after step 4 (ends in `.apps.googleusercontent.com`) goes into
    `CLIENT_ID` in your local `config.js` and into the `OAUTH_CLIENT_ID`
    repository secret. No spreadsheet is configured anywhere — the app
-   creates the sheet itself at first sign-in; to adopt an existing
-   hand-made sheet, see [docs/migration.md](docs/migration.md).
+   creates the sheet itself at first sign-in.
 
 Notes:
 
-- While the consent screen is in Testing mode, only the listed test users can
-  sign in, Google shows an "unverified app" warning during consent, and it may
-  occasionally re-prompt for consent. All acceptable for a single user
-  (ADR-0001).
 - The client ID is an identifier, not a secret — it is visible in the
   deployed page's JS by design; it's only kept out of the repo source. The
   sheet itself stays private behind Google sign-in.
