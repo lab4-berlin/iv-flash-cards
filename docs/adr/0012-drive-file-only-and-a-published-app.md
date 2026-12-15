@@ -73,24 +73,137 @@ Both are static files under `site/`, readable without signing in:
 - `privacy.html`: what the app reads and writes, and where it is kept.
 
 The sign-in screen links to both. The privacy page states only what is
-true of the code, and is changed in the same pull request as any change
-that makes one of its sentences untrue.
+true of the code and of how the page is delivered, and is changed in the
+same pull request as any change that makes one of its sentences untrue. A
+change to how the page is delivered (DNS, Cloudflare, the Google console)
+is in no pull request: whoever makes it changes the page with it.
 
-What it has to say today:
+What it has to say today. The list was checked on 15 Dec 2026 against
+three things, and each item names its source:
 
-- Sign-in is Google's. The app receives a short-lived access token and
-  keeps it in the page's memory only.
-- The app can see and change only the files it created in the user's
-  Google Drive: one spreadsheet and one folder of audio clips. It cannot
-  see any other file.
-- There is no server of ours. Words, progress and clips stay in the user's
-  Google account. The page is served by GitHub Pages.
-- On the device, the browser keeps: the user's own Gemini API key if they
-  entered one, saves that have not reached the sheet yet, a copy of today's
-  challenge state, and the sound setting.
-- When the user imports words, the words are sent to Google's Gemini API
-  under the user's own key. Nothing is sent anywhere else.
-- No analytics, no advertising, no tracking.
+- **code**: `main`, with the scope change of decision 1;
+- **measured**: the page as `https://flash-cards.lab4.berlin` delivers it
+  to Chrome, before sign-in, from an address in the US;
+- **docs**: what Google, GitHub and Cloudflare write about their side.
+  Nobody looked into the Google console or the Cloudflare account.
+
+**Sign-in and permission**
+
+- Sign-in is Google's. The page loads Google's sign-in library from
+  `accounts.google.com` at every start, and the sign-in screen is a window
+  of Google's. The app receives a short-lived access token, keeps it in
+  the page's memory only and sends it only to the Sheets and Drive APIs.
+  It never asks for a name or an email address. (code)
+- The app asks for one permission: the files it created in the user's
+  Google Drive. These are one spreadsheet, one folder and the audio clips
+  in the folder. With this permission it cannot see any other file.
+  (code, docs)
+- An account that gave the app the wider permission before this change
+  (`spreadsheets`: all its spreadsheets) goes on giving it. Google's
+  library adds earlier grants to every new token (`include_granted_scopes`,
+  on unless switched off; the released page sends it). The app does not
+  use it. It ends when the person removes the app's access in their Google
+  account. (measured, docs; not tried with a real account)
+
+**What the app does with the files**
+
+- The spreadsheet holds the words with their translations and example
+  phrases, the progress (per word: counts, dates and the next review; per
+  day: the daily challenge), two settings (the language being learned and
+  the daily goal) and the IDs of the audio clips. The folder holds the
+  clips. (code)
+- The app creates the spreadsheet at the first sign-in and the folder with
+  the first clip. It reads the spreadsheet at every start and a clip when
+  it is played. It writes after every answer in a review or a daily
+  challenge, when words are imported, when "Generate missing audio" fills
+  empty cells and adds clips, when the language is chosen, and when a tab
+  or a header row is missing at start. It never deletes a row or a file.
+  (code)
+
+**What is kept, and where**
+
+- There is no server of ours and no database. Words, progress and clips
+  are stored in the user's Google account. The device holds only what the
+  next item lists. (code)
+- On the device, in the browser's `localStorage`: the user's Gemini key,
+  from the moment Google accepted it until they remove it; answers and
+  challenge days that have not reached the sheet yet (row numbers, counts
+  and dates, no words); the last challenge day answered on this device,
+  which stays until a later day replaces it; the sound setting, while
+  sound is off. The names of the two entries for challenge days contain
+  the ID of the spreadsheet. (code)
+- The app sets no cookie and uses no IndexedDB, no cache storage and no
+  service worker. Google's sign-in window sets Google's own cookies, on
+  Google's address. (code, measured)
+
+**What is sent, and to whom**
+
+- To Google's Sheets and Drive APIs (`sheets.googleapis.com`,
+  `www.googleapis.com`), with the token: every read and write of the files
+  above. (code)
+- To Google's Gemini API (`generativelanguage.googleapis.com`), under the
+  user's own key, in three situations: an import, "Generate missing audio"
+  (each with its Retry) and "Check my key". (code)
+  - For each new word: the word, the name of the language, and every word
+    of that language that is already in the sheet. There is one request
+    per new word, so the whole list goes out once per word.
+  - For each clip: the text to be spoken, with a language code and a voice
+    name. The text is the word, its translation, the example phrase or
+    the translation of the phrase: four requests per word.
+  - "Generate missing audio" sends, per row, what is missing. No example
+    phrase: the same as for a new word. A phrase without a translation:
+    the phrase. A missing clip: its text, as above.
+  - "Check my key": the key as typed, alone, before it is saved. A key
+    that Google rejects was sent too; it is not kept.
+  - Every request carries the key. A request that meets the rate limit is
+    sent again.
+
+  What Google does with these requests is Google's matter. For a free key
+  Google says it uses them to improve its products, except for people in
+  the EEA, Switzerland and the UK. (docs)
+- To the maker of the browser, in some browsers. In a review or a daily
+  challenge, when the clip of a word or of its example phrase is missing
+  or cannot be loaded or played, the browser's own voice speaks the word
+  or the phrase. The app takes the first voice the browser offers for the
+  language and does not ask whether that voice is on the device. A voice
+  that is not sends the text to its maker. Listen never uses the browser's
+  voice. (code, docs)
+- To Cloudflare and GitHub, for the page itself. `flash-cards.lab4.berlin`
+  points to Cloudflare, which passes every request on to GitHub Pages.
+  Both receive the IP address; GitHub logs and stores it. Cloudflare adds
+  its Web Analytics script to the page. The script comes from
+  `static.cloudflareinsights.com` and reports the page's address, how long
+  it took to load, how much memory it uses and the browser engine. It sets
+  no cookie. None of this is in the repository. (measured, docs)
+- Nowhere else. The code names no other host and has no analytics, no
+  advertising and no tracking of its own. Two links leave the app when the
+  user follows them: to `aistudio.google.com` and to their spreadsheet on
+  `docs.google.com`. (code)
+
+**What the maker can see**
+
+- Not the words, the progress, the clips, the key or the Google account.
+  They travel between the browser and Google only. (code)
+- In Cloudflare, as the holder of `lab4.berlin`: page views, visits,
+  countries, referring sites, browsers and devices, and a sample of single
+  requests that can be filtered by IP address. (docs)
+- In the Google console: how many requests the app makes to the Sheets
+  and Drive APIs, with error rates and response times, and the email
+  addresses on the list of test users for as long as the list exists.
+  Nothing of the Gemini requests: they belong to the user's own key.
+  (docs)
+- Whoever writes to the contact address.
+
+Two of these items can be removed instead of written on the page. The
+product owner decides:
+
+- Cloudflare in front of the page. With the DNS record of `flash-cards`
+  set to "DNS only", a browser connects to GitHub Pages directly, and the
+  Cloudflare items go. With Web Analytics alone switched off, Cloudflare
+  still receives every request. (docs)
+- The earlier `spreadsheets` grant. With `include_granted_scopes: false`
+  in `auth.js`, a new token carries `drive.file` only, for every account.
+  (docs)
 
 ### 5. The order of the rollout
 
