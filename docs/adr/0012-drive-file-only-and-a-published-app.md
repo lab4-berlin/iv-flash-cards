@@ -189,6 +189,18 @@ three things, and each item names its source. Two items were changed on
   user follows them: to `aistudio.google.com` and to their spreadsheet on
   `docs.google.com`. (code)
 
+**What the user controls**
+
+- Words, progress and clips are ordinary files in the user's own Google
+  Drive, and the user controls them. The user can take the app's access
+  away at any time in their Google account
+  (`myaccount.google.com/connections`, or Security → Your connections to
+  third-party apps → the app → Delete all connections). After that the app
+  can neither read nor write the files until the user signs in and agrees
+  again; the files stay where they are. The page does not explain how to
+  delete files in Drive: that is the user's own matter. (docs; added on
+  20 Dec 2026 at the product owner's request)
+
 **What the maker can see**
 
 - Not the words, the progress, the clips, the key or the Google account.
