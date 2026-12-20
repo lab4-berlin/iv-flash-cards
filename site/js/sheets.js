@@ -12,9 +12,7 @@
 //
 // The spreadsheet ID is injected once at startup via `setSpreadsheetId`
 // (ADR-0008) — this module no longer imports it from config.js. Every
-// function below operates on the injected ID, except `readWordsFrom`,
-// which reads from an explicitly given spreadsheet (the migration's read
-// path, ADR-0008).
+// function below operates on the injected ID.
 
 import {
   HEADER_ROW,
@@ -195,24 +193,6 @@ export async function ensureTabs(token) {
 export async function loadWords(token) {
   const range = encodeURIComponent(`Words!A${FIRST_DATA_ROW}:P`);
   const data = await request(token, "GET", range);
-  const rows = data.values ?? [];
-  return rows.map((row, i) => rowToWord(row, FIRST_DATA_ROW + i));
-}
-
-/**
- * Read all words from `Words!A2:P` of an *explicitly given* spreadsheet —
- * the same row mapping as {@link loadWords}, but against an ID passed by
- * the caller instead of the injected one. This is the legacy-adoption
- * migration's read path (ADR-0008): the `spreadsheets` scope reads any
- * sheet by ID the user owns, so the hand-made sheet needs no Drive access.
- * @param {string} token OAuth access token
- * @param {string} spreadsheetId the source spreadsheet's ID
- * @returns {Promise<object[]>} Word objects with `rowIndex`, as loadWords
- * @throws {SheetsAuthError} on 401, {SheetsError} on other API failures
- */
-export async function readWordsFrom(token, spreadsheetId) {
-  const range = encodeURIComponent(`Words!A${FIRST_DATA_ROW}:P`);
-  const data = await requestOn(spreadsheetId, token, "GET", range);
   const rows = data.values ?? [];
   return rows.map((row, i) => rowToWord(row, FIRST_DATA_ROW + i));
 }
