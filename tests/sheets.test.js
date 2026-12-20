@@ -6,7 +6,6 @@ import {
   ensureHeader,
   ensureTabs,
   loadWords,
-  readWordsFrom,
   readActivityRows,
   appendActivityRow,
   updateActivityRow,
@@ -84,25 +83,6 @@ describe("loadWords", () => {
     stubFetch(new Response("", { status: 401 }));
 
     await assert.rejects(loadWords("expired"), SheetsAuthError);
-  });
-});
-
-describe("readWordsFrom (migration read path, ADR-0008)", () => {
-  test("reads Words!A2:P of the explicit ID, not the injected one", async () => {
-    const calls = stubFetch(json({ values: [["hola", "hello"]] }));
-
-    const words = await readWordsFrom("tok", "legacy-sheet");
-
-    assert.equal(target(calls[0]), "legacy-sheet/values/Words!A2:P");
-    assert.equal(words[0].word, "hola");
-    assert.equal(words[0].rowIndex, 2);
-  });
-
-  test("works without any injected ID", async () => {
-    setSpreadsheetId(null);
-    stubFetch(json({}));
-
-    assert.deepEqual(await readWordsFrom("tok", "legacy-sheet"), []);
   });
 });
 

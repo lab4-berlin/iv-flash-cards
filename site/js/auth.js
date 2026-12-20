@@ -9,12 +9,12 @@
 // the "Reconnect" state to the user, whose click triggers an interactive
 // `requestToken()`.
 
-// drive.file (ADR-0005) is the narrowest Drive scope: the app can only see
-// and touch files it created. Adding it triggers a one-time re-consent.
-const SCOPE = [
-  "https://www.googleapis.com/auth/spreadsheets",
-  "https://www.googleapis.com/auth/drive.file",
-].join(" ");
+// drive.file only (ADR-0012). The app can see and change only the files it
+// created, and the Sheets API accepts this scope for those files. It is
+// non-sensitive, so nothing else is requested. include_granted_scopes is
+// false: without it Google adds an earlier spreadsheets grant to every new
+// token.
+const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const GIS_SRC = "https://accounts.google.com/gsi/client";
 
 // Refresh this many ms before the token's real expiry so callers never
@@ -34,6 +34,7 @@ export async function init(clientId) {
   tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: clientId,
     scope: SCOPE,
+    include_granted_scopes: false,
     callback: () => {}, // replaced per requestToken() call
   });
 }

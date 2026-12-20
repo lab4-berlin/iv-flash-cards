@@ -1493,6 +1493,61 @@ button {
   letter-spacing: 0.02em;
 }
 
+/* About and Privacy under the sign-in button (ADR-0012). */
+.signin-links {
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+}
+
+/* Public pages (about.html, privacy.html): readable without signing in.
+   The same type sizes as a message, left-aligned so a page of sentences
+   can be read. Max width matches the card on web. */
+.page {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 32px;
+}
+
+.page h1 {
+  font-size: 28px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Section headings: the Subhead style, with room above so the sections
+   read apart. */
+.page h2 {
+  font-size: 22px;
+  font-weight: 600;
+  margin-top: 16px;
+}
+
+.page p,
+.page li {
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.page ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-left: 1.2em;
+}
+
+.page a {
+  color: var(--ink);
+}
+
+.page-links {
+  text-align: center;
+  margin-top: 16px;
+}
+
 /* ---- web (>=768px) ---- */
 
 @media (min-width: 768px) {

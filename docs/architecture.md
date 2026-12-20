@@ -38,6 +38,8 @@ in `docs/adr/` for the reasoning behind each decision.
 ```
 site/                 # everything deployed to GitHub Pages
   index.html
+  about.html          # public, no sign-in (ADR-0012)
+  privacy.html        # public, no sign-in (ADR-0012)
   css/styles.css
   js/
     config.js         # OAuth client ID only (non-secret; generated at deploy)

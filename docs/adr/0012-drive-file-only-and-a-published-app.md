@@ -87,7 +87,7 @@ is in no pull request: whoever makes it changes the page with it.
 
 What it has to say today. The list was checked on 15 Dec 2026 against
 three things, and each item names its source. Two items were changed on
-20 Dec 2026, after the two decisions at the end of this section:
+20 Dec 2026, after the decisions at the end of this section:
 
 - **code**: `main`, with the scope change of decision 1;
 - **measured**: the page as `https://flash-cards.lab4.berlin` delivers it
@@ -205,24 +205,26 @@ three things, and each item names its source. Two items were changed on
 
 - Not the words, the progress, the clips, the key or the Google account.
   They travel between the browser and Google only. (code)
-- In Cloudflare, which still answers the DNS lookups for `lab4.berlin`:
-  how many lookups of the name there were. Not who opened the page: the
-  page's requests no longer pass through Cloudflare. (docs)
 - In the Google console: how many requests the app makes to the Sheets
-  and Drive APIs, with error rates and response times, and the email
-  addresses on the list of test users for as long as the list exists.
-  Nothing of the Gemini requests: they belong to the user's own key.
-  (docs)
+  and Drive APIs, with error rates and response times. Nothing of the
+  Gemini requests: they belong to the user's own key. (docs)
 - Whoever writes to the contact address.
 
-Two items of the list of 15 Dec were removed instead of written on the
-page. The product owner decided both on 20 Dec 2026:
+Four items of the list of 15 Dec were removed instead of written on the
+page. The product owner decided all four on 20 Dec 2026:
 
 - Cloudflare in front of the page. The DNS record of `flash-cards` is set
   to "DNS only" since 20 Dec 2026, GitHub Pages has its own certificate
   for the name and enforces HTTPS. The other names of `lab4.berlin` are
   untouched. Whoever sets the record back to "Proxied" changes the privacy
   page with it.
+- What the maker sees in Cloudflare. Cloudflare only answers the DNS
+  lookups for `lab4.berlin` and sees how many lookups of the name there
+  were, not who opened the page. A DNS service that the page's requests
+  do not pass through is not mentioned.
+- The list of test users in the Google console. The page is written for
+  the published app (decision 3); before publishing nobody but the owner
+  uses the app.
 - The earlier `spreadsheets` grant: `include_granted_scopes: false`, see
   decision 1.
 
