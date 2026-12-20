@@ -12,10 +12,59 @@
   <main class="stage">
     <article class="page">
       <h1>Privacy</h1>
-      <p class="page-placeholder">Placeholder. This page is waiting for Jane's text, including the contact address and the date of the last change. She is filing the issue “Copy for the About and Privacy pages (for #136)”. Nothing in this box is the page's copy.</p>
-      <p class="page-links">
-        <a href="about.html">About</a>
-      </p>
+      <p>Last changed: 20 December 2026</p>
+      <p>Responsible for IV Flash Cards: Ilya Vladimirskiy. Contact: <a href="mailto:iv-flash-cards@lab4.berlin">iv-flash-cards@lab4.berlin</a></p>
+      <h2>In short</h2>
+      <p>There is no server of ours and no database. Your words, your progress and your audio clips are stored in your own Google account. The maker of the app cannot see them.</p>
+      <h2>Signing in</h2>
+      <p>Sign-in is Google's. The page loads Google's sign-in library from accounts.google.com every time it starts, and the sign-in screen is a window of Google's. The app receives a short-lived access token. It keeps the token in the page's memory only and sends it only to Google's Sheets and Drive APIs. The app never asks for your name or your email address.</p>
+      <h2>The one permission</h2>
+      <p>The app asks for one permission: the files it created itself in your Google Drive. These are one spreadsheet, one folder and the audio clips in that folder. With this permission the app cannot see any other file of yours.</p>
+      <h2>What the app does with these files</h2>
+      <p>The spreadsheet holds your words with their translations and example phrases, your progress (for each word: counts, dates and the next review; for each day: the daily challenge), two settings (the language you are learning and your daily goal) and the IDs of the audio clips. The folder holds the clips.</p>
+      <p>The app creates the spreadsheet when you first sign in, and the folder together with the first clip. It reads the spreadsheet every time it starts, and a clip when it is played. It writes:</p>
+      <ul>
+        <li>after every answer in a review or a daily challenge;</li>
+        <li>when you import words;</li>
+        <li>when "Generate missing audio" fills empty cells and adds clips;</li>
+        <li>when you choose the language;</li>
+        <li>when a tab or a header row is missing at start.</li>
+      </ul>
+      <p>It never deletes a row or a file.</p>
+      <h2>What is kept on your device</h2>
+      <p>The app keeps a few things in your browser's local storage (localStorage):</p>
+      <ul>
+        <li>your Gemini key, from the moment Google accepted it until you remove it;</li>
+        <li>answers and challenge days that have not reached the spreadsheet yet: row numbers, counts and dates, no words;</li>
+        <li>the last challenge day you answered on this device, until a later day replaces it;</li>
+        <li>the sound setting, while sound is off.</li>
+      </ul>
+      <p>The names of the two entries for challenge days contain the ID of your spreadsheet.</p>
+      <p>The app sets no cookie and uses no IndexedDB, no cache storage and no service worker. Google's sign-in window sets Google's own cookies, on Google's address.</p>
+      <h2>What is sent, and to whom</h2>
+      <p><strong>To Google's Sheets and Drive APIs</strong> (sheets.googleapis.com, www.googleapis.com), with the access token: every read and write of the files above.</p>
+      <p><strong>To Google's Gemini API</strong> (generativelanguage.googleapis.com), under your own key, in three situations: an import, "Generate missing audio" (each with its Retry) and "Check my key".</p>
+      <ul>
+        <li>For each new word: the word, the name of the language, and every word of that language that is already in your spreadsheet. There is one request per new word, so the whole list goes out once per word.</li>
+        <li>For each audio clip: the text to be spoken, with a language code and a voice name. The text is the word, its translation, the example phrase or the translation of the phrase. That is four requests per word.</li>
+        <li>"Generate missing audio" sends, for each row, what is missing. If there is no example phrase: the same as for a new word. If a phrase has no translation: the phrase. If a clip is missing: its text, as above.</li>
+        <li>"Check my key": the key as you typed it, alone, before it is saved. A key that Google rejects was sent too; it is not kept.</li>
+      </ul>
+      <p>Every request carries your key. A request that meets the rate limit is sent again.</p>
+      <p>What Google does with these requests is Google's matter. For a free key Google says it uses them to improve its products, except for people in the EEA, Switzerland and the UK.</p>
+      <p><strong>To the maker of your browser, in some browsers.</strong> In a review or a daily challenge, when the clip of a word or of its example phrase is missing or cannot be loaded or played, the browser's own voice speaks the word or the phrase. The app takes the first voice the browser offers for the language and does not ask whether that voice is on your device. A voice that is not on your device sends the text to its maker. Listen never uses the browser's voice.</p>
+      <p><strong>To GitHub, for the page itself.</strong> flash-cards.lab4.berlin points to GitHub Pages, and your browser connects to it directly. GitHub receives your IP address, and logs and stores it. Nothing is added to the page on the way.</p>
+      <p><strong>Nowhere else.</strong> The code names no other host. The app has no analytics, no advertising and no tracking of its own. Two links leave the app when you follow them: to aistudio.google.com and to your spreadsheet on docs.google.com.</p>
+      <h2>What you control</h2>
+      <p>Your words, your progress and your audio clips are ordinary files in your own Google Drive, and you control them.</p>
+      <p>You can take the app's access away at any time. Open myaccount.google.com/connections (or, in your Google account: Security → Your connections to third-party apps), choose IV Flash Cards and delete all connections. After that the app can neither read nor write your files until you sign in and agree again. The files stay where they are.</p>
+      <h2>What the maker can see</h2>
+      <ul>
+        <li>Not your words, your progress, your clips, your key or your Google account. They travel between your browser and Google only.</li>
+        <li>In the Google console: how many requests the app makes to the Sheets and Drive APIs, with error rates and response times. Nothing of the Gemini requests: they belong to your own key.</li>
+        <li>Who writes to the contact address.</li>
+      </ul>
+      <p class="page-links"><a href="about.html">About</a></p>
     </article>
   </main>
 </body>

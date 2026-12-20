@@ -38,6 +38,14 @@ async function openPage(path) {
   return { page, context, outside, errors, status: response?.status() ?? 0 };
 }
 
+/** Every link on the page, in order, as "text -> href". */
+async function links(page) {
+  const all = await page.locator("a").evaluateAll((anchors) =>
+    anchors.map((a) => `${a.textContent} -> ${a.getAttribute("href")}`),
+  );
+  return all.join(" | ");
+}
+
 scenario("about.html, with no token");
 {
   const { page, context, outside, errors, status } = await openPage("about.html");
@@ -45,6 +53,12 @@ scenario("about.html, with no token");
   check("no request leaves the server", outside.length === 0, outside.join(" | "));
   const privacy = page.locator('a[href="privacy.html"]');
   check("it links to privacy.html", (await privacy.count()) >= 1);
+  check(
+    "its links are Open the app and Privacy, and nothing else (#142)",
+    (await links(page)) === "Open the app -> / | Privacy -> privacy.html",
+    await links(page),
+  );
+  check("no placeholder is left", (await page.locator(".page-placeholder").count()) === 0);
   check("no page error, no console.error", errors.length === 0, errors.join(" | "));
   await context.close();
 }
@@ -56,6 +70,13 @@ scenario("privacy.html, with no token");
   check("no request leaves the server", outside.length === 0, outside.join(" | "));
   const about = page.locator('a[href="about.html"]');
   check("it links to about.html", (await about.count()) >= 1);
+  check(
+    "its links are the contact address as mailto and About, and nothing else (#142)",
+    (await links(page)) ===
+      "iv-flash-cards@lab4.berlin -> mailto:iv-flash-cards@lab4.berlin | About -> about.html",
+    await links(page),
+  );
+  check("no placeholder is left", (await page.locator(".page-placeholder").count()) === 0);
   check("no page error, no console.error", errors.length === 0, errors.join(" | "));
   await context.close();
 }

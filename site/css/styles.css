@@ -1518,6 +1518,14 @@ button {
   text-align: center;
 }
 
+/* Section headings: the Subhead style, with room above so the sections
+   read apart. */
+.page h2 {
+  font-size: 22px;
+  font-weight: 600;
+  margin-top: 16px;
+}
+
 .page p,
 .page li {
   font-size: 18px;
@@ -1536,19 +1544,8 @@ button {
 }
 
 .page-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 24px;
-  justify-content: center;
-}
-
-/* Shown until the product copy is in the page. Visible on purpose. */
-.page-placeholder {
-  border: 1px solid var(--hairline);
-  padding: 16px;
-  font-size: 16px;
-  line-height: 1.45;
-  color: var(--muted);
+  text-align: center;
+  margin-top: 16px;
 }
 
 /* ---- web (>=768px) ---- */
