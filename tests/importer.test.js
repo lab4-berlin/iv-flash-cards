@@ -672,12 +672,13 @@ describe("language parameterization (#78)", () => {
         ["Phrase with chien.", "en"],
       ],
     );
-    // The clip filenames keep their historical _es kind names (§V3).
+    // The clip kinds keep their historical _es names (§V3); the file names
+    // carry the learned language (#143).
     assert.deepEqual(
       log.uploaded.map((u) => u.filename),
       [
-        "10-chien-word_es.wav",
-        "10-chien-phrase_es.wav",
+        "10-chien-word_fr.wav",
+        "10-chien-phrase_fr.wav",
         "10-chien-word_en.wav",
         "10-chien-phrase_en.wav",
       ],

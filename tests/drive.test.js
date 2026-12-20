@@ -13,16 +13,27 @@ import {
   SPREADSHEET_NAME,
 } from "../site/js/drive.js";
 
-test("clipFilename follows {rowIndex}-{word}-{kind}.wav", () => {
-  assert.equal(clipFilename(7, "manzana", "word_es"), "7-manzana-word_es.wav");
+test("clipFilename follows {rowIndex}-{word}-{part}_{lang}.wav", () => {
+  assert.equal(clipFilename(7, "manzana", "word_es", "es"), "7-manzana-word_es.wav");
+});
+
+test("clipFilename names target-language clips after the learned language (#143)", () => {
+  assert.equal(clipFilename(7, "Hund", "word_es", "de"), "7-hund-word_de.wav");
+  assert.equal(clipFilename(7, "Hund", "phrase_es", "de"), "7-hund-phrase_de.wav");
+  assert.equal(clipFilename(4, "chien", "word_es", "fr"), "4-chien-word_fr.wav");
+});
+
+test("clipFilename keeps English clips as word_en / phrase_en for any language", () => {
+  assert.equal(clipFilename(7, "Hund", "word_en", "de"), "7-hund-word_en.wav");
+  assert.equal(clipFilename(7, "Hund", "phrase_en", "de"), "7-hund-phrase_en.wav");
 });
 
 test("clipFilename sanitizes spaces, case, and accented words", () => {
   assert.equal(
-    clipFilename(12, "la Mañana", "phrase_es"),
+    clipFilename(12, "la Mañana", "phrase_es", "es"),
     "12-la-mañana-phrase_es.wav",
   );
-  assert.equal(clipFilename(3, "¿qué tal?", "word_en"), "3-qué-tal-word_en.wav");
+  assert.equal(clipFilename(3, "¿qué tal?", "word_en", "es"), "3-qué-tal-word_en.wav");
 });
 
 test("DriveAuthError is a DriveError with status 401", () => {

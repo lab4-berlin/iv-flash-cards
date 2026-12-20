@@ -72,7 +72,7 @@ audio refs are `M:P`:
 
 | Col | Header | Owner | Notes |
 |---|---|---|---|
-| A | `word` | user | Spanish word |
+| A | `word` | user | the word in the learned language |
 | B | `translation` | user | English |
 | C | `example` | user | optional example phrase |
 | D | `phrase_translation` | app (user may edit) | English translation of the example phrase |
@@ -84,8 +84,8 @@ audio refs are `M:P`:
 | J | `last_reviewed` | app | `YYYY-MM-DD` |
 | K | `interval_days` | app | integer, 0 = new/just failed |
 | L | `due_date` | app | `YYYY-MM-DD`, empty = never reviewed = due |
-| M | `audio_word_es` | app | Drive file ID, clip of the Spanish word |
-| N | `audio_phrase_es` | app | Drive file ID, clip of the Spanish phrase |
+| M | `audio_word` | app | Drive file ID, clip of the word in the learned language |
+| N | `audio_phrase` | app | Drive file ID, clip of the phrase in the learned language |
 | O | `audio_word_en` | app | Drive file ID, clip of the word translation |
 | P | `audio_phrase_en` | app | Drive file ID, clip of the phrase translation |
 
@@ -319,10 +319,16 @@ only active-language words, so no mode needs its own filter. Other-language
 rows wait untouched in the sheet. Import writes the active language to
 column `F` and passes its code to enrichment prompts and TTS
 (`speechConfig.languageCode` via `languages.js`); the Web Speech fallback
-picks a voice for the active language. The audio columns keep their
-historical `audio_*_es` headers — they mean "target language" now; renaming
-them would be a pointless migration. `_en` clips stay English: translations
-are English app-wide.
+picks a voice for the active language. The headers of M and N are
+`audio_word` and `audio_phrase` (#143); sheets created before that keep
+`audio_word_es` / `audio_phrase_es` and work unchanged, because the app
+addresses columns by position and never reads a header's text. There is no
+migration; the old headers can be renamed by hand. In the code the clip
+kinds (`word_es`, `phrase_es`), the model fields (`audioWordEs`, …) and the
+Gemini wire keys keep their historical `_es` names, meaning "target
+language". `_en` clips stay English: translations are English app-wide. Clip file names in Drive carry the learned language
+(`7-hund-word_de.wav`, #143); they are informational, and existing files
+keep their names.
 
 **Legacy adoption (#63):** a hand-made sheet is invisible to `drive.file`
 discovery. The one-time migration page that copied it is retired

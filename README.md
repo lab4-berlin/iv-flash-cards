@@ -154,7 +154,7 @@ AI features show an "add a key" prompt and everything else works normally.
 
 ### 1. Create the key
 
-1. Open [Google AI Studio](https://aistudio.google.com/apikey) and sign in
+1. Open your [API keys page in Google AI Studio](https://aistudio.google.com/api-keys) and sign in
    with the same Google account as the app.
 2. Click **Create API key** and pick the Google Cloud project to attach it
    to (the `iv-flash-cards` project from the setup above is fine). No

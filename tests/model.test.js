@@ -52,8 +52,8 @@ test("HEADER_ROW matches the #56 A:P column layout in order", () => {
     "last_reviewed",
     "interval_days",
     "due_date",
-    "audio_word_es",
-    "audio_phrase_es",
+    "audio_word",
+    "audio_phrase",
     "audio_word_en",
     "audio_phrase_en",
   ]);

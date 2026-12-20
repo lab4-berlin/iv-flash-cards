@@ -64,7 +64,6 @@ stays on screen; the message remains true.
 │  [ German             ]      │    the selected one turns solid ink
 │  [ Italian            ]      │
 │  [ Portuguese         ]      │
-│  [ English            ]      │
 │                              │
 │  [      Continue      ]      │  ← solid; disabled (hairline) until
 │                              │    a language is selected
@@ -73,8 +72,10 @@ stays on screen; the message remains true.
 └──────────────────────────────┘
 ```
 
-- Curated list, exactly these six for now (per the issue: "small curated
-  list is fine"). Order fixed, no search, no flags, no emoji.
+- Curated list, exactly these five for now (per the issue: "small curated
+  list is fine"). Order fixed, no search, no flags, no emoji. English is
+  not offered: translations are always English (#143). A sheet already set
+  to English keeps working.
 - Tap selects (solid ink, like a chosen option in Choices); tapping another
   option moves the selection. **Continue** commits — selection alone does
   not advance, because changing the language later is out of scope for this

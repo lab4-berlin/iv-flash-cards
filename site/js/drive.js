@@ -254,20 +254,26 @@ export async function fetchClip(token, fileId) {
 }
 
 /**
- * Conventional clip filename: `{rowIndex}-{word}-{kind}.wav` (issue #35).
- * Informational only — the sheet's file ID is the source of truth.
+ * Conventional clip filename: `{rowIndex}-{word}-{part}_{lang}.wav` (issue
+ * #35). Informational only — the sheet's file ID is the source of truth.
+ *
+ * The `_es` kinds are the historical name for "target language", so their
+ * files are named after the language that is learned: `7-hund-word_de.wav`
+ * for German (#143). `_en` clips stay `word_en` / `phrase_en`.
  *
  * @param {number} rowIndex 1-based sheet row of the word
  * @param {string} word the word (sanitized for use in a filename)
  * @param {"word_es"|"phrase_es"|"word_en"|"phrase_en"} kind which clip
+ * @param {string} language the active learning-language code, e.g. "de"
  * @returns {string}
  */
-export function clipFilename(rowIndex, word, kind) {
+export function clipFilename(rowIndex, word, kind, language) {
   const safeWord = word
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "");
-  return `${rowIndex}-${safeWord}-${kind}.wav`;
+  const name = kind.endsWith("_es") ? `${kind.slice(0, -3)}_${language}` : kind;
+  return `${rowIndex}-${safeWord}-${name}.wav`;
 }
 
 async function rawDriveFetch(token, url, init, what) {

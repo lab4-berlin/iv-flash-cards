@@ -16,7 +16,7 @@
 //
 // The language list comes from languages.js — no hardcoded names.
 
-import { SUPPORTED } from "./languages.js";
+import { LEARNABLE } from "./languages.js";
 import { openKeySetup } from "./keysetup.js";
 import {
   moveSelection,
@@ -49,12 +49,12 @@ export function initOnboardScreen({ showScreen, onContinue, onDone }) {
     retry: $("ob-retry"),
   };
 
-  let selected = null; // index into SUPPORTED, or null before any tap
+  let selected = null; // index into LEARNABLE, or null before any tap
   let saving = false; // the learning_language write is running
   let retry = null; // showError's "re-run the failed step" callback
 
-  // The six option buttons, inserted before Continue (mockup order).
-  const optionButtons = SUPPORTED.map((language, index) => {
+  // The five option buttons, inserted before Continue (mockup order).
+  const optionButtons = LEARNABLE.map((language, index) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "btn outline";
@@ -88,7 +88,7 @@ export function initOnboardScreen({ showScreen, onContinue, onDone }) {
 
   function commit() {
     if (continueDisabled({ selected: selected !== null, saving })) return;
-    onContinue(SUPPORTED[selected].code);
+    onContinue(LEARNABLE[selected].code);
   }
 
   els.continue.addEventListener("click", commit);
@@ -102,7 +102,7 @@ export function initOnboardScreen({ showScreen, onContinue, onDone }) {
       selected = moveSelection(
         selected,
         event.key === "ArrowDown" ? 1 : -1,
-        SUPPORTED.length,
+        LEARNABLE.length,
       );
       render();
     } else if (event.key === "Enter") {

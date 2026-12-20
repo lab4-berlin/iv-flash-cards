@@ -3,14 +3,19 @@
 //   A word | B translation | C example | D phrase_translation |
 //   E date_added | F language | G times_shown | H times_right |
 //   I times_wrong | J last_reviewed | K interval_days | L due_date |
-//   M audio_word_es | N audio_phrase_es | O audio_word_en | P audio_phrase_en
+//   M audio_word | N audio_phrase | O audio_word_en | P audio_phrase_en
 // The user-text zone is A:F (D is app-backfilled but user-editable); the
 // app-owned stats block is G:L; audio Drive-file refs are M:P. The Sheets
 // API returns rows as arrays of strings; trailing empty cells may be
 // omitted entirely. Empty stats cells (G:L) mean "new word"; empty audio
 // cells (M:P) mean "missing — generate on next backfill" (ADR-0005).
 
-/** Header row the app writes to `A1:P1` of a blank sheet (issue #56). */
+/**
+ * Header row the app writes to `A1:P1` of a blank sheet (issue #56). M and N
+ * hold the clips in the learned language; until #143 their headers were
+ * `audio_word_es` / `audio_phrase_es`, and sheets created before keep them.
+ * The app addresses columns by position and never reads a header's text.
+ */
 export const HEADER_ROW = [
   "word",
   "translation",
@@ -24,8 +29,8 @@ export const HEADER_ROW = [
   "last_reviewed",
   "interval_days",
   "due_date",
-  "audio_word_es",
-  "audio_phrase_es",
+  "audio_word",
+  "audio_phrase",
   "audio_word_en",
   "audio_phrase_en",
 ];
