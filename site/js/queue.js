@@ -18,6 +18,9 @@
 //          fresh token is available (auth.js).
 //        - storage: localStorage-compatible {getItem,setItem,removeItem};
 //          defaults to globalThis.localStorage.
+//        - storageKey: where the queue is kept; app.js passes a key that
+//          carries the spreadsheet ID (#120), so one spreadsheet never
+//          replays another one's entries.
 
 export const STORAGE_KEY = "iv-flash-cards.pending-writes";
 
@@ -246,12 +249,36 @@ export function createPendingQueue({
 }
 
 /**
+ * Move the entries stored under `fromKey` into the queue stored under
+ * `toKey`, then remove `fromKey` — whatever it held, readable or not. An
+ * entry already under `toKey` replaces one of the same row. Run once, before
+ * the queue of `toKey` is created; with nothing under `fromKey` it does
+ * nothing.
+ */
+function adoptEntries(storage, fromKey, toKey) {
+  const raw = storage.getItem(fromKey);
+  if (raw === null || raw === undefined) return;
+  const adopted = parseEntries(raw, isRowEntry);
+  if (adopted.length > 0) {
+    const own = parseEntries(storage.getItem(toKey), isRowEntry);
+    const merged = [...adopted, ...own].reduce((all, entry) => enqueueBy(all, entry, rowKey), []);
+    storage.setItem(toKey, serialize(merged));
+  }
+  storage.removeItem(fromKey);
+}
+
+/**
  * Create the write-back queue of the review stats: a pending queue keyed by
- * sheet row, stored under {@link STORAGE_KEY}.
+ * sheet row, stored under `storageKey` ({@link STORAGE_KEY} by default).
  *
  * @param {object} deps
  * @param {(entry: object) => Promise<void>} deps.writeStats
  * @param {() => Promise<boolean>} [deps.refreshAuth]
+ * @param {string} [deps.storageKey] one queue per spreadsheet: app.js passes
+ *   `STORAGE_KEY + "." + spreadsheetId` (#120)
+ * @param {string} [deps.adoptKey] a key whose entries this queue takes over
+ *   once, when it is created, and removes (the unsuffixed {@link STORAGE_KEY}
+ *   of before #120, whose entries do not say which account wrote them)
  * @param {{getItem,setItem,removeItem}} [deps.storage]
  * @param {number} [deps.retryIntervalMs] retry timer while the queue is
  *   non-empty; 0 disables the timer (used in tests). Default 30s.
@@ -260,11 +287,14 @@ export function createPendingQueue({
 export function createWriteQueue({
   writeStats,
   refreshAuth,
+  storageKey = STORAGE_KEY,
+  adoptKey,
   storage = globalThis.localStorage,
   retryIntervalMs = 30_000,
 } = {}) {
+  if (adoptKey && adoptKey !== storageKey) adoptEntries(storage, adoptKey, storageKey);
   const queue = createPendingQueue({
-    storageKey: STORAGE_KEY,
+    storageKey,
     keyOf: rowKey,
     write: writeStats,
     refreshAuth,

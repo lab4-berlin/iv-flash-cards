@@ -78,7 +78,7 @@ const accountB = () =>
 /** The keys of the day data on the device, for one spreadsheet (#108). */
 const mirrorKey = (id) => `iv-flash-cards.activity-last.${id}`;
 const pendingKey = (id) => `iv-flash-cards.pending-activity.${id}`;
-const REVIEWS_KEY = "iv-flash-cards.pending-writes";
+const reviewsKey = (id) => `iv-flash-cards.pending-writes.${id}`;
 
 // ================================================================== the page
 
@@ -216,7 +216,7 @@ async function accountAToSignin(open) {
   await until(() => a.writes.length === A_DUE, { what: "the grades to be written" }).catch(() => {});
   check(
     `a Cards session is finished and its ${A_DUE} grades are saved: no review is pending`,
-    (await screen(page)) === "done" && a.writes.length === A_DUE && a.writes.every((w) => /^Words!G\d+:L\d+$/.test(w.range)) && (await page.evaluate((key) => localStorage.getItem(key), REVIEWS_KEY)) === null,
+    (await screen(page)) === "done" && a.writes.length === A_DUE && a.writes.every((w) => /^Words!G\d+:L\d+$/.test(w.range)) && (await page.evaluate((key) => localStorage.getItem(key), reviewsKey(a.id))) === null,
     `${await screen(page)}, ${JSON.stringify(a.writes.map((w) => w.range))}`,
   );
 

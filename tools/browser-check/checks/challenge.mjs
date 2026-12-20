@@ -1619,7 +1619,7 @@ await run("Writes failing, then working again", async (open) => {
   check("the banner is still there on the finish screen, and on Home", end.banner && after.banner);
   check("nothing reached the sheet", sheet.writes.length === 0 && same(sheet.tabs.Words, before) && dayRow(sheet) === null, sheet.writes.map(line).join(", "));
   await until(async () => (await stored("iv-flash-cards.pending-activity.stub-sheet"))[0]?.correct === 4, { what: "the last write of the day to fail" }).catch(() => {});
-  const pendingWords = await stored("iv-flash-cards.pending-writes");
+  const pendingWords = await stored("iv-flash-cards.pending-writes.stub-sheet");
   const pendingDay = await stored("iv-flash-cards.pending-activity.stub-sheet");
   check("the four words are kept as pending writes", same(pendingWords.map((e) => e.rowIndex).sort(), [2, 3, 4, 5]), JSON.stringify(pendingWords));
   check("and the finished day: goal 4, correct 4, done", pendingDay.length === 1 && pendingDay[0].date === TODAY && pendingDay[0].goal === 4 && pendingDay[0].correct === 4 && pendingDay[0].done === true, JSON.stringify(pendingDay));
@@ -1637,7 +1637,7 @@ await run("Writes failing, then working again", async (open) => {
   check("and every word: the Words tab is what it is when no write fails", same(sheet.tabs.Words, control.sheet.tabs.Words), JSON.stringify(sheet.tabs.Words.map((row) => row.slice(6, 12))));
   const hidden = await page.waitForSelector("#banner", { state: "hidden", timeout: 5000 }).then(() => true, () => false);
   check("the banner disappears", hidden);
-  check("nothing is left pending", same(await stored("iv-flash-cards.pending-writes"), []) && same(await stored("iv-flash-cards.pending-activity.stub-sheet"), []));
+  check("nothing is left pending", same(await stored("iv-flash-cards.pending-writes.stub-sheet"), []) && same(await stored("iv-flash-cards.pending-activity.stub-sheet"), []));
   await quiet(errors);
   await quiet(control.errors);
 });

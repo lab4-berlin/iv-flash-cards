@@ -260,3 +260,108 @@ test("onStatusChange fires immediately and on every change", async () => {
   await queue.recordGrade(entryFor(4));
   assert.deepEqual(seen, [0, 1, 2]);
 });
+
+// ------------------------------------------------- one queue per spreadsheet (#120)
+
+test("the default storage key is unchanged", async () => {
+  assert.equal(STORAGE_KEY, "iv-flash-cards.pending-writes");
+  const storage = fakeStorage();
+  const { queue } = queueWith({
+    storage,
+    writeStats: async () => {
+      throw new TypeError("offline");
+    },
+  });
+  await queue.recordGrade(entryFor(2));
+  assert.deepEqual(Object.keys(storage.dump()), [STORAGE_KEY]);
+});
+
+test("two queues with different storage keys on one storage do not see each other", async () => {
+  const storage = fakeStorage();
+  const offline = async () => {
+    throw new TypeError("offline");
+  };
+  const a = queueWith({ storage, storageKey: `${STORAGE_KEY}.sheet-a`, writeStats: offline });
+  await a.queue.recordGrade(entryFor(2, { timesShown: 7 }));
+  await a.queue.recordGrade(entryFor(3));
+
+  // B is created after A has left entries behind, and flushes on start.
+  const b = queueWith({ storage, storageKey: `${STORAGE_KEY}.sheet-b` });
+  assert.equal(b.queue.pendingCount(), 0);
+  await b.queue.flush();
+  assert.deepEqual(b.calls, []);
+
+  // A's entries are untouched, and B's own failure stays under B's key.
+  assert.deepEqual(deserialize(storage.getItem(`${STORAGE_KEY}.sheet-a`)).map((e) => e.rowIndex), [2, 3]);
+  const bOffline = queueWith({ storage, storageKey: `${STORAGE_KEY}.sheet-b`, writeStats: offline });
+  await bOffline.queue.recordGrade(entryFor(2, { timesShown: 1 }));
+  assert.deepEqual(deserialize(storage.getItem(`${STORAGE_KEY}.sheet-b`)).map((e) => e.timesShown), [1]);
+  assert.equal(deserialize(storage.getItem(`${STORAGE_KEY}.sheet-a`))[0].timesShown, 7);
+  assert.equal(a.queue.pendingCount(), 2);
+});
+
+test("a queue with a storage key replays its own entries after a reload", async () => {
+  const key = `${STORAGE_KEY}.sheet-a`;
+  const storage = fakeStorage({ [key]: serialize([entryFor(4)]) });
+  const { queue, calls } = queueWith({ storage, storageKey: key });
+  assert.equal(queue.pendingCount(), 1);
+  await queue.flush();
+  assert.deepEqual(calls, [4]);
+  assert.equal(storage.getItem(key), null);
+});
+
+test("adoptKey: the old key is taken over once and removed", async () => {
+  const keyA = `${STORAGE_KEY}.sheet-a`;
+  const keyB = `${STORAGE_KEY}.sheet-b`;
+  const storage = fakeStorage({ [STORAGE_KEY]: serialize([entryFor(2), entryFor(5)]) });
+  const offline = async () => {
+    throw new TypeError("offline");
+  };
+
+  const a = queueWith({ storage, storageKey: keyA, adoptKey: STORAGE_KEY, writeStats: offline });
+  assert.equal(a.queue.pendingCount(), 2);
+  assert.equal(storage.getItem(STORAGE_KEY), null);
+  assert.deepEqual(deserialize(storage.getItem(keyA)).map((e) => e.rowIndex), [2, 5]);
+
+  // The second spreadsheet finds nothing to take over.
+  const b = queueWith({ storage, storageKey: keyB, adoptKey: STORAGE_KEY });
+  assert.equal(b.queue.pendingCount(), 0);
+  assert.equal(storage.getItem(keyB), null);
+});
+
+test("adoptKey: entries of the old key are replayed by the queue that took them", async () => {
+  const key = `${STORAGE_KEY}.sheet-a`;
+  const storage = fakeStorage({ [STORAGE_KEY]: serialize([entryFor(3), entryFor(6)]) });
+  const { queue, calls } = queueWith({ storage, storageKey: key, adoptKey: STORAGE_KEY });
+  await queue.flush();
+  assert.deepEqual(calls, [3, 6]);
+  assert.deepEqual(storage.dump(), {});
+});
+
+test("adoptKey: an entry already under the new key replaces the old one of its row", () => {
+  const key = `${STORAGE_KEY}.sheet-a`;
+  const storage = fakeStorage({
+    [STORAGE_KEY]: serialize([entryFor(2, { timesShown: 1 }), entryFor(5)]),
+    [key]: serialize([entryFor(2, { timesShown: 9 })]),
+  });
+  const { queue } = queueWith({ storage, storageKey: key, adoptKey: STORAGE_KEY });
+  assert.equal(queue.pendingCount(), 2);
+  const stored = deserialize(storage.getItem(key));
+  assert.equal(stored.find((e) => e.rowIndex === 2).timesShown, 9);
+  assert.equal(storage.getItem(STORAGE_KEY), null);
+});
+
+test("adoptKey: an unreadable old key is removed and nothing is adopted", () => {
+  const key = `${STORAGE_KEY}.sheet-a`;
+  const storage = fakeStorage({ [STORAGE_KEY]: "not json" });
+  const { queue } = queueWith({ storage, storageKey: key, adoptKey: STORAGE_KEY });
+  assert.equal(queue.pendingCount(), 0);
+  assert.deepEqual(storage.dump(), {});
+});
+
+test("adoptKey equal to the storage key does nothing", () => {
+  const storage = fakeStorage({ [STORAGE_KEY]: serialize([entryFor(2)]) });
+  const { queue } = queueWith({ storage, adoptKey: STORAGE_KEY });
+  assert.equal(queue.pendingCount(), 1);
+  assert.deepEqual(deserialize(storage.getItem(STORAGE_KEY)).map((e) => e.rowIndex), [2]);
+});
