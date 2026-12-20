@@ -56,15 +56,17 @@ re-enter the guide anytime.
 │ it once on Google's site and │
 │ paste it here — about 2 min. │
 │                              │
-│ 1  Open Google AI Studio and │  ← numbered steps, body text,
-│    sign in with your Google  │    hanging number column
+│ 1  Open your API keys page   │  ← numbered steps, body text,
+│    in Google AI Studio and   │    hanging number column
+│    sign in with your Google  │
 │    account.                  │
-│    [ Open aistudio.google.com ]   ← outline button, new tab
-│ 2  Click "Get API key", then │
-│    "Create API key".         │
-│    Buttons may be worded     │  ← caption, muted
-│    slightly differently —    │
-│    look for "API key".       │
+│    [ Open the API keys page ]│  ← outline button, new tab,
+│                              │    aistudio.google.com/api-keys
+│ 2  Click "Create API key".   │
+│    No such button? Open      │  ← caption, muted; the hostname
+│    aistudio.google.com and   │    links to aistudio.google.com
+│    look for "Get API key" or │    (new tab, rel="noopener")
+│    "API key" in the menu.    │
 │ 3  Copy the key — a long     │
 │    jumble of letters and     │
 │    numbers starting with     │
@@ -82,8 +84,9 @@ re-enter the guide anytime.
 - Everything on **one screen** (acceptance criterion): no wizard, no
   sub-pages. On mobile the screen may scroll; the paste field and button
   are at the end of the reading order, which is also the task order.
-- Step 2's muted caption absorbs Google AI Studio UI changes — instructions
-  stay generic by design (issue out-of-scope note).
+- Step 1 opens the API keys page directly (#143), so step 2 is a single
+  click. Step 2's muted caption is the fallback for when Google moves that
+  page: it sends the person to the AI Studio home page and its menu.
 - Pasting into the field validates on "Check my key". The input trims
   whitespace silently (copy-paste always brings some).
 

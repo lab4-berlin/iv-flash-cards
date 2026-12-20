@@ -177,8 +177,8 @@ export async function withBackoff(fn, sleep) {
 // The four audio clips per word: which Word field holds the Drive file ID,
 // which field holds the text to say, and whether it is spoken in the
 // target language (the active code at run time) or in English (ADR-0005).
-// The `_es` kinds keep their historical names — like the `audio_*_es`
-// sheet columns, they mean "target language" (architecture.md §V3).
+// The `_es` kinds keep their historical names — like the `audio*Es` model
+// fields, they mean "target language" (architecture.md §V3).
 const CLIPS = [
   { kind: "word_es", field: "audioWordEs", textField: "word", target: true },
   { kind: "phrase_es", field: "audioPhraseEs", textField: "example", target: true },
@@ -320,7 +320,7 @@ export function createImporter({
 
       const uploaded = await Promise.allSettled(
         uploadable.map(({ clip, blob }) =>
-          uploadClip(clipFilename(updated.rowIndex, updated.word, clip.kind), blob),
+          uploadClip(clipFilename(updated.rowIndex, updated.word, clip.kind, language()), blob),
         ),
       );
       for (const [i, result] of uploaded.entries()) {

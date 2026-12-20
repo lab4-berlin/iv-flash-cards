@@ -4,7 +4,7 @@
 // lives in keysetup.js / importscreen.js / listenscreen.js.
 
 /** Step 1's outline button target (opens in a new tab). */
-export const AI_STUDIO_URL = "https://aistudio.google.com";
+export const AI_STUDIO_URL = "https://aistudio.google.com/api-keys";
 
 /** Pasted keys always carry whitespace — trimmed silently (design). */
 export function cleanKey(value) {

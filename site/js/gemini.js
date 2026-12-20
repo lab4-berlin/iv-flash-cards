@@ -5,7 +5,7 @@
 // prefers in-vocabulary words, and the English translation of that phrase.
 // Prompts are parameterized by the active language code (#65/#78);
 // translations stay English app-wide. The wire keys `phrase_es`/`phrase_en`
-// keep their historical names — like the `audio_*_es` sheet columns, they
+// keep their historical names — like the `audio*Es` model fields, they
 // mean "target language"/"English" (architecture.md §V3).
 //
 // `buildPrompt` and `parseEnrichment` are pure (unit-tested); `enrichWord`

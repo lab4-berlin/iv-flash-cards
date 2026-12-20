@@ -126,6 +126,6 @@ test("listen's empty state routes to key setup only when no key is saved", () =>
   assert.equal(listenEmptyVariant(false), "no-key");
 });
 
-test("step 1 links to Google AI Studio", () => {
-  assert.equal(AI_STUDIO_URL, "https://aistudio.google.com");
+test("step 1 links straight to the API keys page in Google AI Studio (#143)", () => {
+  assert.equal(AI_STUDIO_URL, "https://aistudio.google.com/api-keys");
 });

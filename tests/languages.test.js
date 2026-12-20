@@ -1,9 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { SUPPORTED, byCode } from "../site/js/languages.js";
+import { SUPPORTED, LEARNABLE, byCode } from "../site/js/languages.js";
 
-test("SUPPORTED is exactly the six languages of design/onboarding.md, in order", () => {
+test("LEARNABLE is the five languages of the picker, in order, without English (#143)", () => {
+  assert.deepEqual(
+    LEARNABLE.map((language) => language.name),
+    ["Spanish", "French", "German", "Italian", "Portuguese"],
+  );
+});
+
+test("byCode still maps \"en\" to en-US for the English clips and the browser's voice", () => {
+  assert.equal(byCode("en")?.ttsCode, "en-US");
+});
+
+test("SUPPORTED is the five learnable languages plus English, in order", () => {
   assert.deepEqual(SUPPORTED, [
     { code: "es", name: "Spanish", ttsCode: "es-ES" },
     { code: "fr", name: "French", ttsCode: "fr-FR" },

@@ -1367,15 +1367,22 @@ button {
   line-height: 1.4;
 }
 
-/* Step 2's muted caption absorbs AI Studio UI drift (design). */
+/* Step 2's muted caption absorbs AI Studio UI drift (design): the
+   fallback to the AI Studio home page, whose link stays muted. */
 .ks-step .t .cap {
   display: block;
   margin-top: 2px;
 }
 
-/* Step 1's outline link-button into AI Studio (new tab). */
+.ks-step .t .cap a {
+  color: var(--muted);
+}
+
+/* Step 1's outline link-button into AI Studio (new tab), on its own line
+   under the step text whatever the text's length (design). */
 .ks-open {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
   min-height: 40px;
   font-size: 16px;
   padding: 0 20px;

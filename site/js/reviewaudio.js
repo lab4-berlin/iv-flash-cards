@@ -17,7 +17,7 @@
 // (same pattern as clipplayer.js); app.js wires the real ones.
 
 // What each kind of sound says and which stored clip carries it. The
-// audio_*_es fields mean "target language" (architecture.md §V3).
+// audio*Es fields mean "target language" (architecture.md §V3).
 const SOURCES = {
   word: (word) => ({ text: word.word, clipId: word.audioWordEs }),
   phrase: (word) => ({ text: word.example, clipId: word.audioPhraseEs }),

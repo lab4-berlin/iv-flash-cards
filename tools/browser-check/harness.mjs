@@ -106,7 +106,7 @@ export async function launch() {
 export const WORDS_HEADER = [
   "word", "translation", "example", "phrase_translation", "date_added", "language",
   "times_shown", "times_right", "times_wrong", "last_reviewed", "interval_days", "due_date",
-  "audio_word_es", "audio_phrase_es", "audio_word_en", "audio_phrase_en",
+  "audio_word", "audio_phrase", "audio_word_en", "audio_phrase_en",
 ];
 export const SETTINGS_HEADER = ["key", "value"];
 export const ACTIVITY_HEADER = ["date", "goal", "correct", "done"];

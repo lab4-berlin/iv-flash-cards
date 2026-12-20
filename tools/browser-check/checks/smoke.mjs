@@ -10,6 +10,7 @@ import {
   serve,
   launch,
   createSheet,
+  words,
   openApp,
   screen,
   until,
@@ -18,6 +19,7 @@ import {
   checklist,
   SETTINGS_HEADER,
   ACTIVITY_HEADER,
+  WORDS_HEADER,
 } from "../harness.mjs";
 
 // A fixed clock: the dates the app writes are known, and the retry timer of
@@ -104,10 +106,61 @@ await run("A sheet whose Activity tab does not exist", async (open) => {
   await quiet(errors);
 });
 
+// The Words header before #143: M and N still carry the historical _es.
+const OLD_WORDS_HEADER = WORDS_HEADER.map((cell) =>
+  cell === "audio_word" ? "audio_word_es" : cell === "audio_phrase" ? "audio_phrase_es" : cell,
+);
+
+await run("A blank Words tab gets the header of #143", async (open) => {
+  const sheet = createSheet({ words: [] });
+  const { page, errors } = await open({ sheet });
+  check("the app gets past the blank sheet", ["home", "empty"].includes(await screen(page)), await screen(page));
+  const header = sheet.writes.find((w) => w.range === "Words!A1:P1");
+  check(
+    "it writes M1 audio_word and N1 audio_phrase, O1 and P1 unchanged",
+    header && header.values[0][12] === "audio_word" && header.values[0][13] === "audio_phrase" &&
+      header.values[0][14] === "audio_word_en" && header.values[0][15] === "audio_phrase_en",
+    JSON.stringify(header?.values),
+  );
+  await quiet(errors);
+});
+
+await run("A sheet with the headers of before #143 (audio_word_es, audio_phrase_es)", async (open) => {
+  const sheet = createSheet({ words: [OLD_WORDS_HEADER, ...words().slice(1)] });
+  const { page, errors } = await open({ sheet });
+  check("the app reaches Home", (await screen(page)) === "home", await screen(page));
+  const { word, row } = await gradeFirstCard(page, sheet);
+  await until(() => sheet.writes.some((w) => (w.range ?? "").startsWith("Words!G")), { what: "the grade" }).catch(() => {});
+  check(
+    `a grade of "${word}" is written to its row`,
+    sheet.writes.some((w) => w.range === `Words!G${row}:L${row}`),
+    sheet.writes.map(line).join(", "),
+  );
+  check("row 1 is not written and keeps the old headers", !sheet.writes.some((w) => (w.range ?? "").startsWith("Words!A1")) && same(sheet.tabs.Words[0], OLD_WORDS_HEADER), JSON.stringify(sheet.tabs.Words[0]));
+  await quiet(errors);
+});
+
+await run("A sheet whose learning_language is en, from before #143", async (open) => {
+  const sheet = createSheet({
+    words: words({ word: "apple", language: "en" }, { word: "house", language: "en" }),
+    settings: [SETTINGS_HEADER, ["learning_language", "en"]],
+  });
+  const { page, errors } = await open({ sheet });
+  check("the app reaches Home, not the picker", (await screen(page)) === "home", await screen(page));
+  check("nothing was written to Settings", !sheet.writes.some((w) => (w.range ?? "").startsWith("Settings")), JSON.stringify(sheet.writes));
+  await quiet(errors);
+});
+
 await run("A sheet whose Settings tab does not exist", async (open) => {
   const sheet = createSheet({ settings: null });
   const { page, errors } = await open({ sheet });
   check("the app asks for the learning language", (await screen(page)) === "onboard-language", await screen(page));
+  const offered = await page.locator("#ob-menu button:not(#ob-continue)").allTextContents();
+  check(
+    "the picker offers five languages, not English (#143)",
+    same(offered, ["Spanish", "French", "German", "Italian", "Portuguese"]),
+    JSON.stringify(offered),
+  );
   check(
     "the read of the missing tab was answered with 400",
     sheet.requests.some((r) => r.method === "GET" && r.target === "Settings!A1:B1" && r.status === 400),

@@ -1346,7 +1346,7 @@ const reviewAudio = createReviewAudio({
 
 // Which clip each speaker button plays: word speakers the target-language
 // word clip, phrase speakers the target-language phrase clip (#71; the
-// audio_*_es fields mean "target language", architecture.md §V3).
+// audio*Es fields mean "target language", architecture.md §V3).
 const speakerClips = [
   [els.speakWordFront, "audioWordEs"],
   [els.speakWordBack, "audioWordEs"],

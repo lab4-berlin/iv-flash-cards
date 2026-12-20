@@ -34,14 +34,15 @@ tools needed.
 | J | `last_reviewed` | the app | `YYYY-MM-DD` | Day of the last review |
 | K | `interval_days` | the app | whole number | Current repetition interval; `0` = new or just failed |
 | L | `due_date` | the app | `YYYY-MM-DD` | Next review day; empty = never reviewed = due now |
-| M | `audio_word_es` | the app | Drive file ID | Audio clip of the word, spoken in its own language |
-| N | `audio_phrase_es` | the app | Drive file ID | Audio clip of the example phrase, spoken in its own language |
+| M | `audio_word` | the app | Drive file ID | Audio clip of the word, spoken in its own language |
+| N | `audio_phrase` | the app | Drive file ID | Audio clip of the example phrase, spoken in its own language |
 | O | `audio_word_en` | the app | Drive file ID | Audio clip of the English word translation |
 | P | `audio_phrase_en` | the app | Drive file ID | Audio clip of the English phrase translation |
 
-> The `_es` in the M/N headers is historical — these columns hold the
-> **target-language** clips whatever the row's language is; renaming the
-> headers would be a pointless migration (see `docs/architecture.md`).
+> M and N hold the **target-language** clips whatever the row's language
+> is. A sheet created before #143 has the headers `audio_word_es` and
+> `audio_phrase_es` there; it works unchanged, and you can rename the two
+> cells (M1, N1) by hand. The app finds columns by position, not by header.
 > Translations (B, D, O, P) are always English.
 
 ### The `language` column
@@ -90,7 +91,7 @@ the folder, only the per-clip file IDs in M–P.
 
 | | A | B | C | D | E | F | G | H | I | J | K | L | M | N | O | P |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | word | translation | example | phrase_translation | date_added | language | times_shown | times_right | times_wrong | last_reviewed | interval_days | due_date | audio_word_es | audio_phrase_es | audio_word_en | audio_phrase_en |
+| 1 | word | translation | example | phrase_translation | date_added | language | times_shown | times_right | times_wrong | last_reviewed | interval_days | due_date | audio_word | audio_phrase | audio_word_en | audio_phrase_en |
 | 2 | la manzana | apple | Como una manzana cada mañana. | I eat an apple every morning. | 2026-11-01 | es | 4 | 3 | 1 | 2026-11-08 | 7 | 2026-11-15 | 1AbC…xYz | 1DeF…uVw | 1GhI…rSt | 1JkL…oPq |
 | 3 | el perro | dog | | | 2026-11-05 | es | 2 | 1 | 1 | 2026-11-09 | 1 | 2026-11-10 | | | | |
 | 4 | correr | to run | Me gusta correr por el parque. | | 2026-11-10 | es | | | | | | | | | | |
