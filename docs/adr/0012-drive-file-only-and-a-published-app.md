@@ -50,6 +50,13 @@ What Google says (documentation, read on 15 Dec 2026; not tried yet):
 else. All Sheets and Drive calls of the app stay as they are; they only
 ever address files the app created.
 
+The token request sets `include_granted_scopes: false`. Google's sign-in
+library otherwise adds every permission an account gave the app earlier to
+each new token, so an account that once gave `spreadsheets` would go on
+giving it. With the setting off, a new token carries `drive.file` only, for
+every account. (Decided on 20 Dec 2026. From Google's documentation; the
+pass of point 5 shows whether it holds.)
+
 ### 2. The migration page is retired
 
 `site/migrate.html`, `site/js/migratepage.js`, its test and
@@ -79,7 +86,8 @@ change to how the page is delivered (DNS, Cloudflare, the Google console)
 is in no pull request: whoever makes it changes the page with it.
 
 What it has to say today. The list was checked on 15 Dec 2026 against
-three things, and each item names its source:
+three things, and each item names its source. Two items were changed on
+20 Dec 2026, after the two decisions at the end of this section:
 
 - **code**: `main`, with the scope change of decision 1;
 - **measured**: the page as `https://flash-cards.lab4.berlin` delivers it
@@ -99,11 +107,12 @@ three things, and each item names its source:
   in the folder. With this permission it cannot see any other file.
   (code, docs)
 - An account that gave the app the wider permission before this change
-  (`spreadsheets`: all its spreadsheets) goes on giving it. Google's
-  library adds earlier grants to every new token (`include_granted_scopes`,
-  on unless switched off; the released page sends it). The app does not
-  use it. It ends when the person removes the app's access in their Google
-  account. (measured, docs; not tried with a real account)
+  (`spreadsheets`: all its spreadsheets) no longer hands it to the app:
+  the token request sets `include_granted_scopes: false`, so a new token
+  carries the one permission above. Google keeps the earlier grant on its
+  list until the person removes the app's access in their Google account;
+  the app receives no token that contains it. (code, docs; not tried with
+  a real account)
 
 **What the app does with the files**
 
@@ -168,13 +177,13 @@ three things, and each item names its source:
   language and does not ask whether that voice is on the device. A voice
   that is not sends the text to its maker. Listen never uses the browser's
   voice. (code, docs)
-- To Cloudflare and GitHub, for the page itself. `flash-cards.lab4.berlin`
-  points to Cloudflare, which passes every request on to GitHub Pages.
-  Both receive the IP address; GitHub logs and stores it. Cloudflare adds
-  its Web Analytics script to the page. The script comes from
-  `static.cloudflareinsights.com` and reports the page's address, how long
-  it took to load, how much memory it uses and the browser engine. It sets
-  no cookie. None of this is in the repository. (measured, docs)
+- To GitHub, for the page itself. `flash-cards.lab4.berlin` points to
+  GitHub Pages, and the browser connects to it directly. GitHub receives
+  the IP address, and logs and stores it. Nothing is added to the page on
+  the way. (measured on 20 Dec 2026: the name resolves to
+  `lab4-berlin.github.io`, the response comes from `GitHub.com` with
+  GitHub's own certificate, and the delivered page contains no script that
+  is not in the repository; docs)
 - Nowhere else. The code names no other host and has no analytics, no
   advertising and no tracking of its own. Two links leave the app when the
   user follows them: to `aistudio.google.com` and to their spreadsheet on
@@ -184,9 +193,9 @@ three things, and each item names its source:
 
 - Not the words, the progress, the clips, the key or the Google account.
   They travel between the browser and Google only. (code)
-- In Cloudflare, as the holder of `lab4.berlin`: page views, visits,
-  countries, referring sites, browsers and devices, and a sample of single
-  requests that can be filtered by IP address. (docs)
+- In Cloudflare, which still answers the DNS lookups for `lab4.berlin`:
+  how many lookups of the name there were. Not who opened the page: the
+  page's requests no longer pass through Cloudflare. (docs)
 - In the Google console: how many requests the app makes to the Sheets
   and Drive APIs, with error rates and response times, and the email
   addresses on the list of test users for as long as the list exists.
@@ -194,26 +203,25 @@ three things, and each item names its source:
   (docs)
 - Whoever writes to the contact address.
 
-Two of these items can be removed instead of written on the page. The
-product owner decides:
+Two items of the list of 15 Dec were removed instead of written on the
+page. The product owner decided both on 20 Dec 2026:
 
-- Cloudflare in front of the page. With the DNS record of `flash-cards`
-  set to "DNS only", a browser connects to GitHub Pages directly, and the
-  Cloudflare items go. With Web Analytics alone switched off, Cloudflare
-  still receives every request. (docs)
-- The earlier `spreadsheets` grant. With `include_granted_scopes: false`
-  in `auth.js`, a new token carries `drive.file` only, for every account.
-  (docs)
+- Cloudflare in front of the page. The DNS record of `flash-cards` is set
+  to "DNS only" since 20 Dec 2026, GitHub Pages has its own certificate
+  for the name and enforces HTTPS. The other names of `lab4.berlin` are
+  untouched. Whoever sets the record back to "Proxied" changes the privacy
+  page with it.
+- The earlier `spreadsheets` grant: `include_granted_scopes: false`, see
+  decision 1.
 
 ### 5. The order of the rollout
 
 1. The code change (points 1, 2 and 4) is released while the app is still
    in "Testing".
 2. One pass by a person with a real account (ADR-0011). Before it, the
-   person removes the app's access in their Google account. Without that
-   step the pass proves nothing: Google's sign-in library adds permissions
-   that were granted earlier to a new token, so the old `spreadsheets`
-   grant would still be in it.
+   person removes the app's access in their Google account. Only then
+   does Google show its screen the way a new user sees it, and no earlier
+   grant can hide a call that `drive.file` alone does not cover.
 3. Only then the console steps: the scopes, the branding, publishing, and
    the request for brand verification.
 
