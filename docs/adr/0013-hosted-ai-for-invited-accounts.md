@@ -39,9 +39,9 @@ requests. The backfill sends what is missing. Nothing else.
 ## Decision
 
 The product owner decided points 1, 2 and 6 on 22 Dec 2026. In the
-review of this record on the same day he confirmed points 3 and 5 and the
-models of point 7, and changed point 4: an invited person chooses between
-the app's AI and their own key. The 300 words of point 7 are still open.
+review of this record on the same day he confirmed points 3, 5 and 7,
+and changed point 4: an invited person chooses between the app's AI and
+their own key.
 
 ### 1. A small function in the owner's Google Cloud project
 
@@ -245,7 +245,9 @@ Prices of the paid tier per million tokens, from Google's price list on
 - **At most 300 words of the vocabulary go into a request**, chosen at
   random per import, on both paths. Today the whole list is sent with
   every new word, so the cost of a word grows with the vocabulary. The
-  function enforces the same number.
+  function enforces the same number. This is not a limit on an import:
+  any number of words can be imported at once. A phrase may use fewer
+  known words than it could with the whole list; this was not measured.
 
 An estimate at the prices of January, not measured: 8 seconds of audio
 per word (200 audio tokens) and a prompt of about 1,050 tokens give about
