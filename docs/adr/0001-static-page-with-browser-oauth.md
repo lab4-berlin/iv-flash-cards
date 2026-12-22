@@ -52,6 +52,10 @@ Key points:
 - **15 Dec 2026, ADR-0012:** the scope is `drive.file` alone (the Sheets API
   accepts it for files the app created), and the app is published instead
   of staying in "Testing".
+- **22 Dec 2026, ADR-0013:** the app gets one server of ours, a small
+  function that holds the AI key for invited accounts. Sign-in also asks
+  for the email address. The words, the progress and the clips stay in
+  the user's own Google account, read and written from the browser.
 
 ## Consequences
 
