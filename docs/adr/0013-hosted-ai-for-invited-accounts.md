@@ -4,8 +4,8 @@
 **Date:** 2026-12-22
 **Deciders:** Ilya (product owner), Maya (architect)
 **Related issues:** #62 (onboarding), #64 (key setup), #137 (owner checklist)
-**Changes:** ADR-0001 ("no server"), ADR-0004 (the own key becomes the
-fallback), ADR-0012 (the scopes and the privacy facts)
+**Changes:** ADR-0001 ("no server"), ADR-0004 (the own key is no longer
+the only way), ADR-0012 (the scopes and the privacy facts)
 
 ## Context
 
@@ -38,8 +38,10 @@ requests. The backfill sends what is missing. Nothing else.
 
 ## Decision
 
-The product owner decided points 1, 2 and 6 on 22 Dec 2026. The rest
-follows from them.
+The product owner decided points 1, 2 and 6 on 22 Dec 2026. In the
+review of this record on the same day he confirmed points 3 and 5 and the
+models of point 7, and changed point 4: an invited person chooses between
+the app's AI and their own key. The 300 words of point 7 are still open.
 
 ### 1. A small function in the owner's Google Cloud project
 
@@ -61,9 +63,9 @@ the key.
   language from `languages.js`, a voice from `voices.js`, a body of at
   most 64 KB. Anything else is `400`.
 - **Errors:** `401` for a missing, expired or foreign token, `403` for an
-  account that is not invited, `429` when Google's rate limit or one of
-  the caps of point 5 is reached, `502` for any other failure on Google's
-  side.
+  account that is not invited, `429` when Google's rate limit is reached,
+  `502` for any other failure on Google's side. A used-up month is
+  reported on its own, see point 5.
 - **One source for the prompts.** The function is Node 22 with no
   dependency. It imports `gemini.js`, `tts.js`, `languages.js` and
   `voices.js` from `site/js/`, the same files the page loads. These
@@ -127,23 +129,42 @@ which the privacy page would have to say.)
 
 ### 4. Which way a request goes
 
-Decided in one pure module from two facts: what `/access` said, and
-whether a key is stored on the device.
+Decided in one pure module from three facts: what `/access` said,
+whether a key is stored on the device, and what an invited person chose.
 
-| `/access` | Own key on the device | AI requests go |
-|---|---|---|
-| invited | yes or no | to the function |
-| not invited | yes | to Google directly, with the own key (ADR-0004, unchanged) |
-| not invited | no | nowhere: the key offer, as today |
-| no answer | yes | to Google directly, with the own key |
-| no answer | no | nowhere; asked again when Import or Listen is opened |
+| `/access` | Own key on the device | Choice | AI requests go |
+|---|---|---|---|
+| invited | no | any | to the function |
+| invited | yes | "the app's AI" | to the function |
+| invited | yes | "my own key", or none made | to Google directly, with the own key |
+| not invited | yes | none offered | to Google directly, with the own key (ADR-0004, unchanged) |
+| not invited | no | none offered | nowhere: the key offer, as today |
+| no answer | yes | none offered | to Google directly, with the own key |
+| no answer | no | none offered | nowhere; asked again when Import or Listen is opened |
 
+- **An invited person has the choice** between the app's AI and their own
+  key. A person who is not invited has none. (Product owner, 22 Dec
+  2026.) The two names are working names; the words on the screen are a
+  design task.
+- **Without a key on the device the app's AI is used.** An invited
+  person meets no key offer in onboarding and no blocked state on Import
+  or Listen.
+- **Nothing changes for a person until they choose.** Somebody who had a
+  key on the device before they were invited goes on with it. Their words
+  do not start to pass through our server without an action of theirs.
+- **Where the choice is made:** on Import, where "Change key" is today.
+  Choosing "my own key" without a key opens the key guide of #64.
+  Removing the key brings the app's AI back.
+- **Where the choice is kept:** on the device, in `localStorage`, like
+  the key it belongs to. Another device starts without a key and
+  therefore with the app's AI.
+- **No switch by itself.** When the function refuses, the words fail. The
+  app does not fall back to the own key on its own; the person can switch
+  by hand, and an import can be retried.
 - The page asks `/access` once after sign-in, next to the discovery of
   the sheet. Home does not wait for it. Onboarding, Import and Listen
   wait for it, at most five seconds.
-- An invited person never sees the key offer, the key guide or the
-  blocked states. A person who is not invited sees exactly what everybody
-  sees today.
+- A person who is not invited sees exactly what everybody sees today.
 - Every place that asks "is there a key?" asks "is AI available?"
   instead: `nextStep` in `onboardflow.js`, the import sub-screen, the
   empty state of Listen.
@@ -164,22 +185,41 @@ Three limits, all set by the owner in Google's consoles, none in code:
 - **At most two instances** of the service.
 
 There is no limit per person. The function keeps no state, so it cannot
-count. Among invited people this is accepted: one of them can use up the
-day for the others. A counter per person would need a database and is
-left out until it is needed.
+count. The product owner accepted this on 22 Dec 2026: one invited person
+can use up the day or the month for the others. A counter per person
+would need a database and is left out until it is needed.
+
+**When the month is used up, the app's AI refuses everybody until the
+next month, the owner included.** Nobody is let through, and nothing in
+the code lifts the cap. The owner can raise or lift it in the console.
+
+- A person's own key belongs to their own Google project and their own
+  bill. The cap does not touch it, so an invited person with a key can
+  switch to it (point 4).
+- A key from the owner's project is the same bill. Google counts the use
+  of all keys of a project toward the project's spend cap and pauses
+  them together. Once billing is attached to the project, a key the
+  owner pasted into the app from that project is a paid key.
+- The function has to say "used up" differently from "too fast", so that
+  the page does not retry and can tell the person. What Google answers
+  while the API is paused was not found in its documentation. The
+  deployment task reads it once, with a cap of a small amount, and fixes
+  the status code of the function then.
 
 The server key is a new key, restricted to the Generative Language API.
 It has no referrer restriction: the caller is a server. It is never the
 key a person pasted into the app.
 
 (From Google's documentation, read on 22 Dec 2026: spend cap budgets
-cover the Gemini API per project and month; the per-day quotas of
+cover the Gemini API per project and month; the keys of a project share
+the project's cap; the per-day quotas of
 `generativelanguage.googleapis.com` can be lowered. Not tried.)
 
 ### 6. The own key stays, for Google only
 
-The path of ADR-0004 stays as the fallback for people who are not
-invited, unchanged. A choice of other AI providers was looked at and
+The path of ADR-0004 stays, unchanged: as the only way for people who
+are not invited, and as a choice for people who are (point 4). A choice
+of other AI providers was looked at and
 dropped: the path needs text and speech from the browser with one key,
 and on 22 Dec 2026 only Google offers both.
 
@@ -239,8 +279,8 @@ Sentences of today's page that become untrue:
 - "The app never asks for your name or your email address." It asks for
   the email address. It still does not ask for the name.
 - "The maker of the app cannot see them." True for the progress, the
-  clips and the files. Not for the words of an invited person on their
-  way to the AI.
+  clips and the files. Not for the words of an invited person who uses
+  the app's AI, on their way to it.
 - "The app asks for one permission."
 - "Nothing of the Gemini requests: they belong to your own key."
 
@@ -255,9 +295,13 @@ ADR-0012; "decided" means this ADR, not yet code:
 - **The list:** the maker keeps a list of the email addresses of the
   people he invited, in his Google Cloud project. An address stays until
   he removes it. (decided)
-- **For an invited person,** what went to Google's Gemini API under the
-  own key goes to the maker's server instead: the word, the name of the
-  language, up to 300 words of the vocabulary, the texts to be spoken.
+- **The choice:** an invited person can use the app's AI or their own
+  key. With no key on the device it is the app's AI. With a key it is the
+  key, until the person chooses the app's AI. (decided)
+- **For an invited person who uses the app's AI,** what went to Google's
+  Gemini API under the own key goes to the maker's server instead: the
+  word, the name of the language, up to 300 words of the vocabulary, the
+  texts to be spoken.
   The server adds the maker's key and passes them on to Google. It stores
   none of it and writes none of it to a log. (decided)
 - **What Google does with these requests:** they are requests of the
@@ -271,15 +315,16 @@ ADR-0012; "decided" means this ADR, not yet code:
   Cloud Run, not read on 22 Dec 2026. The fields and the retention have
   to be looked at in the console of the deployed service before the page
   says them.)
-- **What the maker can see:** for an invited person, how many AI
-  requests the server got and how many tokens Google counted, not per
-  person. He could change the server to read the words. The code that
+- **What the maker can see:** for the people who use the app's AI, how
+  many AI requests the server got and how many tokens Google counted, not
+  per person. He could change the server to read the words. The code that
   runs is the code in the repository. (decided, docs)
-- **On the device:** an invited person has no Gemini key in
-  `localStorage`. A key that was stored before stays until it is removed
-  and is not used while the account is invited. (decided)
-- **For a person who is not invited,** everything about the own key
-  stays as the page says today.
+- **On the device:** one more entry in `localStorage`, the choice of an
+  invited person, from the moment it is made. An invited person who uses
+  the app's AI needs no Gemini key there. (decided)
+- **For a person who is not invited, and for an invited person who uses
+  their own key,** everything about the own key stays as the page says
+  today.
 - The host of the function joins the list of hosts the code names.
 
 ### 10. The order of the rollout
@@ -294,20 +339,23 @@ ADR-0012; "decided" means this ADR, not yet code:
 3. The function, its tests and its deployment. It is live and nobody
    calls it. The owner sets the key, the list and the limits of point 5.
 4. The client change, with the privacy page, About and the README.
-5. One pass by a person with a real account (ADR-0011), twice: with an
-   invited account and with one that is not.
+5. One pass by a person with a real account (ADR-0011), three times:
+   invited with the app's AI, invited with an own key, and not invited.
 6. Only then the owner tells the invited people.
 
 ## Consequences
 
 - An invited person signs in, picks a language and imports words. They
-  never hear of a key.
+  need no key, and meet one only if they look for the choice.
 - The app has a server. Somebody has to deploy it, watch its bill and
   keep the list. When it is down or a cap is reached, Import and
-  "Generate missing audio" fail for invited people. Reviewing, the daily
-  challenge and Listen with stored clips go on.
-- Invited people depend on the owner. When he stops paying, they are back
-  at the key offer.
+  "Generate missing audio" fail for the people who use the app's AI,
+  until they switch to an own key. Reviewing, the daily challenge and
+  Listen with stored clips go on.
+- Invited people without a key depend on the owner. When he stops
+  paying, they are back at the key offer.
+- Import has one more thing on it, the choice, and the app one more
+  state to keep per device.
 - Everybody is asked for one more permission, the email address. People
   who use the app today are asked to agree once more at their next
   sign-in.
@@ -321,9 +369,9 @@ ADR-0012; "decided" means this ADR, not yet code:
   addresses, and words on their way through. Whether the privacy page
   then needs more than the facts of point 9 (a legal basis, the rights of
   the person) is a legal question that this ADR does not answer.
-- For invited people outside the EEA, Switzerland and the UK the privacy
-  gets better in one respect: on a free key Google uses the requests to
-  improve its products, on the paid tier it does not.
+- For people outside the EEA, Switzerland and the UK who use the app's
+  AI, the privacy gets better in one respect: on a free key Google uses
+  the requests to improve its products, on the paid tier it does not.
 - Google's terms allow only the paid tier for an app offered to people in
   the EEA, Switzerland or the UK. The hosted path is the paid tier.
 
@@ -350,6 +398,9 @@ ADR-0012; "decided" means this ADR, not yet code:
 - **An invite code instead of the email address.** No address would be
   read, but the person has something to paste again, and a code can be
   passed on. Rejected by the product owner.
+- **An invited account always uses the function,** even with a key on
+  the device. One rule less and no choice to design. Rejected by the
+  product owner: whoever wants their own key can use it.
 - **Remove the own key.** One path and a shorter privacy page, but a
   person who is not invited would lose the AI features they have today.
   Rejected by the product owner.

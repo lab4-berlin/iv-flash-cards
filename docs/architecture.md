@@ -474,7 +474,8 @@ the repository layout) when their code lands.
 
 An account the owner invited needs no Gemini key. Its AI requests go to a
 small function in the owner's Google Cloud project, which holds the key.
-An account that is not invited keeps the own key of ADR-0004.
+An invited person can choose their own key instead. An account that is
+not invited keeps the own key of ADR-0004 and has no choice.
 
 ```
 server/
@@ -485,6 +486,8 @@ site/js/
   auth.js         # gains the identity token (openid email, no drive.file)
   hostedai.js     # NEW: the four calls to the function
   aibackend.js    # NEW, pure: hosted / own-key / none
+  aisourcepref.js # NEW: the choice of an invited person, per device, in
+                  #   localStorage (pattern of mutepref.js)
   gemini.js       # MODEL becomes gemini-3.5-flash-lite; also run by server/
   tts.js          # unchanged; also run by server/
   config.js       # gains AI_URL, the address of the function
@@ -510,8 +513,9 @@ Every request carries `Authorization: Bearer <identity token>`.
 | `400` | over a limit: word 100 characters, phrase or text 500, vocabulary 300 entries, unknown language or voice, body over 64 KB | the word fails |
 | `401` | token missing, expired, issued to another app, or carrying more than `openid` and the email address | one silent identity request, then one retry |
 | `403` | the account is not on the list | treated as "not invited" |
-| `429` | Google's rate limit, or a cap of the owner | `RateLimitError`: the backoff of `importer.js` |
+| `429` | Google's rate limit | `RateLimitError`: the backoff of `importer.js` |
 | `502` | any other failure on Google's side | `GeminiError` / `TtsError` |
+| not fixed yet | the month of the owner is used up (ADR-0013, point 5) | no retry; the person is told, and can switch to an own key |
 
 `identity.js` asks `https://oauth2.googleapis.com/tokeninfo` once per
 token and keeps the answer in memory until the token expires. The list of
@@ -526,13 +530,20 @@ function stores nothing and logs no body, no word and no address.
   no prompt, through the same one-at-a-time queue as the Drive token
   (#119). Sign-in asks for `drive.file openid email` in one screen.
 - **`aibackend.js`** decides from the answer of `/access` (`invited`,
-  `not-invited`, `unknown`) and from whether a key is stored:
+  `not-invited`, `unknown`), from whether a key is stored, and from the
+  choice in `aisourcepref.js` (`hosted`, `own`, or none made):
 
-  | `/access` | Own key | Backend |
-  |---|---|---|
-  | `invited` | any | `hosted` |
-  | `not-invited` or `unknown` | yes | `own-key` |
-  | `not-invited` or `unknown` | no | `none` |
+  | `/access` | Own key | Choice | Backend |
+  |---|---|---|---|
+  | `invited` | no | any | `hosted` |
+  | `invited` | yes | `hosted` | `hosted` |
+  | `invited` | yes | `own` or none | `own-key` |
+  | `not-invited` or `unknown` | yes | ignored | `own-key` |
+  | `not-invited` or `unknown` | no | ignored | `none` |
+
+  It also says whether the choice is offered: only for `invited`. The
+  choice is made on Import, where "Change key" is today. There is no
+  switch from one backend to the other on an error.
 
 - **`app.js`** asks `/access` once after sign-in, next to the discovery of
   the sheet. Home does not wait for it; onboarding, Import and Listen
@@ -541,8 +552,8 @@ function stores nothing and logs no body, no word and no address.
   `gemini.js` / `tts.js`. `importer.js` does not change.
 - **"Is AI available?"** replaces "is there a key?" in `nextStep`
   (`onboardflow.js`), `importSubscreen` and `listenEmptyVariant`
-  (`keysetupflow.js`). With `hosted` the key offer, the key guide, the
-  blocked states and "Change key" are never shown.
+  (`keysetupflow.js`). With `hosted` the key offer and the blocked states
+  are never shown; the key guide opens only from the choice.
 - **The vocabulary in a request** is at most 300 words, chosen at random
   per import, for both backends.
 
@@ -561,7 +572,8 @@ limits are set by the owner in Google's consoles.
 are covered by `node --test`. `aibackend.js` is pure. The browser checks
 (ADR-0011) get a stub of the function with three modes: invited, not
 invited, no answer. Before the client change reaches `main`, one pass by
-a person with a real account runs twice: invited and not invited.
+a person with a real account runs three times: invited with the app's
+AI, invited with an own key, and not invited.
 
 ## Out of scope for MVP (kept possible)
 

@@ -51,9 +51,10 @@ the browser (it supports CORS).
 
 ## Changes after acceptance
 
-- **22 Dec 2026, ADR-0013:** the own key is the fallback for accounts the
-  owner has not invited. Invited accounts need no key: their AI requests
-  go through a function of ours that holds the owner's key. Option 2 of
+- **22 Dec 2026, ADR-0013:** the own key is the only way for accounts the
+  owner has not invited, and a choice for invited ones. Invited accounts
+  need no key: without one their AI requests go through a function of
+  ours that holds the owner's key. Option 2 of
   the Context, rejected here for a single-user app, is what ADR-0013
   builds. The text model becomes `gemini-3.5-flash-lite` and a request
   carries at most 300 words of the vocabulary, on both paths.
