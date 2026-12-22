@@ -464,6 +464,117 @@ is written before the first `load()` of the visit.
   (ADR-0002, ADR-0003).
 - No new Practice mode and no change to Practice behaviour.
 
+## V4: hosted AI for invited accounts (ADR-0013)
+
+Decided on 22 Dec 2026 and **not built yet**. Everything above describes
+the app as it runs; this section is the module map and the contracts for
+the tasks that build it. Those tasks also change the overview at the top
+("There is no backend", the `Auth` and AI rows of the component table,
+the repository layout) when their code lands.
+
+An account the owner invited needs no Gemini key. Its AI requests go to a
+small function in the owner's Google Cloud project, which holds the key.
+An invited person can choose their own key instead. An account that is
+not invited keeps the own key of ADR-0004 and has no choice.
+
+```
+server/
+  index.js        # NEW: node:http server of the Cloud Run service
+  handler.js      # NEW: routing, the limits, CORS; dependencies injected
+  identity.js     # NEW: tokeninfo lookup, the checks, the in-memory cache
+site/js/
+  auth.js         # gains the identity token (openid email, no drive.file)
+  hostedai.js     # NEW: the four calls to the function
+  aibackend.js    # NEW, pure: hosted / own-key / none
+  aisourcepref.js # NEW: the choice of an invited person, per device, in
+                  #   localStorage (pattern of mutepref.js)
+  gemini.js       # MODEL becomes gemini-3.5-flash-lite; also run by server/
+  tts.js          # unchanged; also run by server/
+  config.js       # gains AI_URL, the address of the function
+tests/server/     # NEW: the function under node --test, Google stubbed
+```
+
+### The function
+
+Node 22, no dependency. It imports `gemini.js`, `tts.js`, `languages.js`
+and `voices.js` from `site/js/`, so a prompt exists once.
+
+| Request | Body | Answer |
+|---|---|---|
+| `GET /access` | none | `{ "hosted": true \| false }` |
+| `POST /enrich` | `{ word, vocabulary, language }` | `{ translation, phraseEs, phraseEn }` |
+| `POST /translate` | `{ phrase, language }` | `{ phraseEn }` |
+| `POST /speak` | `{ text, language, voice }` | `audio/wav`, 24 kHz, 16 bit, mono |
+
+Every request carries `Authorization: Bearer <identity token>`.
+
+| Status | Meaning | What the page does |
+|---|---|---|
+| `400` | over a limit: word 100 characters, phrase or text 500, vocabulary 300 entries, unknown language or voice, body over 64 KB | the word fails |
+| `401` | token missing, expired, issued to another app, or carrying more than `openid` and the email address | one silent identity request, then one retry |
+| `403` | the account is not on the list | treated as "not invited" |
+| `429` | Google's rate limit | `RateLimitError`: the backoff of `importer.js` |
+| `502` | any other failure on Google's side | `GeminiError` / `TtsError` |
+| not fixed yet | the month of the owner is used up (ADR-0013, point 5) | no retry; the person is told, and can switch to an own key |
+
+`identity.js` asks `https://oauth2.googleapis.com/tokeninfo` once per
+token and keeps the answer in memory until the token expires. The list of
+invited addresses and the key come from Secret Manager at start. The
+function stores nothing and logs no body, no word and no address.
+
+### The page
+
+- **Two tokens, both in memory only.** The Drive token goes to the Sheets
+  and Drive APIs. The identity token goes to the function. `auth.js`
+  requests it for `openid email` with `include_granted_scopes: false` and
+  no prompt, through the same one-at-a-time queue as the Drive token
+  (#119). Sign-in asks for `drive.file openid email` in one screen.
+- **`aibackend.js`** decides from the answer of `/access` (`invited`,
+  `not-invited`, `unknown`), from whether a key is stored, and from the
+  choice in `aisourcepref.js` (`hosted`, `own`, or none made):
+
+  | `/access` | Own key | Choice | Backend |
+  |---|---|---|---|
+  | `invited` | no | any | `hosted` |
+  | `invited` | yes | `hosted` | `hosted` |
+  | `invited` | yes | `own` or none | `own-key` |
+  | `not-invited` or `unknown` | yes | ignored | `own-key` |
+  | `not-invited` or `unknown` | no | ignored | `none` |
+
+  It also says whether the choice is offered: only for `invited`. The
+  choice is made on Import, where "Change key" is today. There is no
+  switch from one backend to the other on an error.
+
+- **`app.js`** asks `/access` once after sign-in, next to the discovery of
+  the sheet. Home does not wait for it; onboarding, Import and Listen
+  wait at most five seconds. The importer's `enrich`, `synthesize` and
+  `translatePhrase` go to `hostedai.js` or, with the stored key, to
+  `gemini.js` / `tts.js`. `importer.js` does not change.
+- **"Is AI available?"** replaces "is there a key?" in `nextStep`
+  (`onboardflow.js`), `importSubscreen` and `listenEmptyVariant`
+  (`keysetupflow.js`). With `hosted` the key offer and the blocked states
+  are never shown; the key guide opens only from the choice.
+- **The vocabulary in a request** is at most 300 words, chosen at random
+  per import, for both backends.
+
+### Deployment
+
+A second deploy job in the CI workflow builds the container from the
+repository root and deploys it to Cloud Run (`europe-west1`, at most two
+instances) on a push to `main`, after the tests. It signs in with
+Workload Identity Federation. The first deploy job writes `AI_URL` into
+`config.js` next to `CLIENT_ID`. The key, the list and the spending
+limits are set by the owner in Google's consoles.
+
+### Testing
+
+`handler.js` and `identity.js` take `fetch` and the clock by injection and
+are covered by `node --test`. `aibackend.js` is pure. The browser checks
+(ADR-0011) get a stub of the function with three modes: invited, not
+invited, no answer. Before the client change reaches `main`, one pass by
+a person with a real account runs three times: invited with the app's
+AI, invited with an own key, and not invited.
+
 ## Out of scope for MVP (kept possible)
 
 - Mobile app (#9): would consume the same sheet; a future API layer could be

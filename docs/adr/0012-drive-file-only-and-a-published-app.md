@@ -242,6 +242,16 @@ page. The product owner decided all four on 20 Dec 2026:
 Publishing before step 1 would show the warning to everybody, because the
 released app would still ask for a sensitive scope.
 
+## Changes after acceptance
+
+- **22 Dec 2026, ADR-0013:** sign-in asks for `openid` and `email` next
+  to `drive.file`. Both are non-sensitive, so decision 3 holds. The
+  privacy facts of decision 4 change: there is a server of ours, it
+  receives the email address of everybody who signs in, and the words
+  that go to the AI for invited accounts that do not use their own key.
+  ADR-0013 lists the sentences; the privacy page changes with the
+  code, as decision 4 says.
+
 ## Consequences
 
 - Anybody with a Google account can use the app. Inviting someone is
